@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Smriti AI — Shirt-Pocket Co-Pilot</title>
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body {
+      background-color: #000000;
+      color: #F5C77E;
+      font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+      overscroll-behavior: none;
+    }
+    .font-editorial { font-family: 'Fraunces', 'Noto Sans Devanagari', Georgia, serif; }
+    .oled-panel {
+      background: #080706;
+      border: 1px solid #2A2218;
+      border-radius: 16px;
+    }
+    .oled-btn {
+      border: 1px solid #3D3122;
+      background: #100E0B;
+      color: #F5C77E;
+      border-radius: 12px;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .oled-btn:hover { background: #1B1610; border-color: #8A683B; }
+    .oled-btn.active {
+      background: #F5C77E;
+      color: #000000;
+      border-color: #F5C77E;
+      font-weight: 600;
+    }
+    .oled-paused {
+      border-color: #7C2D12;
+      color: #FDBA74;
+    }
+    .dim-text { color: #B09162; }
+    .tabular { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+  <!-- Minimal OLED Status Strip -->
+  <header class="sticky top-0 z-30 bg-black/95 border-b border-[#241D15] px-4 py-3">
+    <div class="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-medium tracking-wide" id="status-strip">
+        <span class="inline-flex items-center gap-1.5" id="status-listening">
+          <span class="w-2 h-2 rounded-full bg-[#F5C77E]" id="dot-mic"></span>
+          <span>24/7 Listening</span>
+        </span>
+        <span class="dim-text">•</span>
+        <span id="status-camera">Camera Ready</span>
+        <span class="dim-text">•</span>
+        <span id="status-gps">GPS Ready</span>
+        <span class="dim-text">•</span>
+        <span class="tabular" id="status-battery">Battery —%</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" id="privacy-pause-btn" class="px-4 py-2 rounded-full border border-[#8A683B] text-xs font-semibold tracking-wide text-[#F5C77E] hover:bg-[#1E1810] min-h-[38px]">
+          Privacy Pause
+        </button>
+        <a href="/" class="text-xs dim-text hover:text-[#F5C77E] px-2">Exit</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl w-full mx-auto px-4 py-6 flex-1 space-y-5">
+    <!-- Hero OLED Status + Wake Lock -->
+    <section class="oled-panel p-6 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p class="text-[11px] uppercase tracking-[0.2em] dim-text">Shirt-Pocket Wearable Co-Pilot</p>
+          <h1 class="font-editorial text-3xl sm:text-4xl mt-1 text-[#F5C77E]">{{ profile.patient_name }}</h1>
+          <p class="text-xs dim-text mt-1" id="wakelock-status">Screen Wake Lock: activating on touch…</p>
+        </div>
+        <button type="button" id="shield-toggle-btn" class="oled-btn px-4 py-2.5 text-xs font-semibold min-h-[42px]">
+          Dim Touch-Shield
+        </button>
+      </div>
+
+      <!-- Proxy Mode vs Helper Mode Toggle -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+        <button type="button" id="mode-proxy-btn" class="oled-btn active py-3.5 px-4 text-sm text-left min-h-[54px]">
+          <div class="font-semibold">Proxy Mode: Speak as Patient</div>
+          <div class="text-[11px] opacity-80">Answers visitors calmly in first person</div>
+        </button>
+        <button type="button" id="mode-helper-btn" class="oled-btn py-3.5 px-4 text-sm text-left min-h-[54px]">
+          <div class="font-semibold">Helper Mode: Speak as Assistant</div>
+          <div class="text-[11px] opacity-80">Speaks as Smriti AI companion</div>
+        </button>
+      </div>
+
+      <!-- Language Selector -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div class="flex items-center gap-2">
+          <span class="text-xs dim-text">Voice Language:</span>
+          <button type="button" data-plang="mr" class="oled-btn px-3 py-1.5 text-xs">मराठी</button>
+          <button type="button" data-plang="hi" class="oled-btn px-3 py-1.5 text-xs">हिंदी</button>
+          <button type="button" data-plang="en" class="oled-btn px-3 py-1.5 text-xs">English</button>
+        </div>
+        <button type="button" id="start-sensors-btn" class="oled-btn px-4 py-2 text-xs font-semibold border-[#F5C77E]/60">
+          Enable Mic, Camera & GPS
+        </button>
+      </div>
+    </section>
+
+    <!-- Patient-Proxy Voice Answering Test Bar -->
+    <section class="oled-panel p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-sm uppercase tracking-[0.14em] font-semibold">Ask / Visitor Voice Query</h2>
+        <span class="text-[11px] dim-text" id="last-speech-heard">Waiting for nearby speech…</span>
+      </div>
+
+      <form id="pocket-ask-form" class="flex gap-2">
+        <input
+          type="text"
+          id="pocket-question"
+          placeholder="Ask about medicine, lunch, people, or test distress…"
+          class="flex-1 bg-black border border-[#3D3122] rounded-xl px-4 py-3 text-sm text-[#F5C77E] placeholder-[#7A6546] focus:outline-none focus:border-[#F5C77E]"
+        />
+        <button type="submit" id="pocket-ask-btn" class="oled-btn active px-5 py-3 text-sm font-semibold shrink-0">Ask</button>
+      </form>
+
+      <!-- Quick Test Prompts -->
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="quick-q oled-btn px-3 py-1.5 text-xs" data-q="Did I take my morning medicine?">Medicine check</button>
+        <button type="button" class="quick-q oled-btn px-3 py-1.5 text-xs" data-q="Who is visiting me today?">Who visited?</button>
+        <button type="button" class="quick-q oled-btn px-3 py-1.5 text-xs border-[#7C2D12] text-[#FDBA74]" data-q="मला घरी जायचंय" data-lang="mr">Test distress (मराठी)</button>
+        <button type="button" class="quick-q oled-btn px-3 py-1.5 text-xs border-[#7C2D12] text-[#FDBA74]" data-q="I want to go home, I am scared" data-lang="en">Test distress (EN)</button>
+      </div>
+
+      <!-- Spoken Reply Area -->
+      <div id="answer-box" class="hidden border-t border-[#2A2218] pt-4 space-y-3">
+        <div class="flex items-center justify-between text-[11px] uppercase tracking-wider dim-text">
+          <span id="answer-mode-badge">Proxy Reply</span>
+          <span id="answer-meta-badge">0.9× calm speech</span>
+        </div>
+        <p id="answer-text" class="text-lg sm:text-xl leading-relaxed text-[#FBE1B2]"></p>
+        <div id="repeat-warning" class="hidden text-xs px-3 py-2 rounded-lg border border-[#B45309] bg-[#1F1508] text-[#FDBA74]"></div>
+
+        <!-- Whisper-First De-Escalation Card -->
+        <div id="comfort-card" class="hidden rounded-xl border border-[#8A683B] bg-[#140F09] p-4 flex flex-col sm:flex-row gap-4 items-center">
+          <img id="comfort-img" src="" alt="Comforting family memory" class="w-28 h-20 object-cover rounded-lg border border-[#3D3122] shrink-0" />
+          <div class="flex-1 space-y-1">
+            <p class="text-[11px] uppercase tracking-wider text-[#FDBA74] font-semibold">Whisper-First Comfort Memory</p>
+            <p id="comfort-title" class="text-sm font-medium text-[#F5C77E]"></p>
+            <p id="comfort-story" class="text-xs dim-text line-clamp-2"></p>
+          </div>
+          <a id="comfort-call-btn" href="tel:{{ profile.caregiver_phone }}" class="px-4 py-2.5 rounded-full bg-[#9A3412] text-white text-xs font-semibold shrink-0">
+            Call Caregiver
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy, Battery Guard & GPS Beacon Controls -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="oled-panel p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs uppercase tracking-wider font-semibold">Ambient Privacy Loop</h3>
+          <span class="text-[11px] text-[#9CC5A1]" id="ambient-privacy-pill">0 bytes stored</span>
+        </div>
+        <p class="text-xs dim-text" id="ambient-status">Captures 320×240 frame every 35s, summarizes in RAM, and discards raw bytes instantly.</p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" id="ambient-now-btn" class="oled-btn px-3 py-2 text-xs">Snapshot Now</button>
+          <button type="button" id="sim-low-batt-btn" class="oled-btn px-3 py-2 text-xs">Simulate &lt;15% Battery</button>
+        </div>
+      </div>
+
+      <div class="oled-panel p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs uppercase tracking-wider font-semibold">Live Location Beacon</h3>
+          <span class="text-[11px] dim-text tabular" id="gps-distance-pill">— m from home</span>
+        </div>
+        <p class="text-xs dim-text" id="gps-status">Desktop fallback test pins below stream directly to /api/location/update:</p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" class="pin-btn oled-btn px-3 py-2 text-xs" data-dlat="0" data-dlng="0">Home (0m)</button>
+          <button type="button" class="pin-btn oled-btn px-3 py-2 text-xs" data-dlat="0.0014" data-dlng="0.0012">Walk (200m)</button>
+          <button type="button" class="pin-btn oled-btn px-3 py-2 text-xs border-[#7C2D12] text-[#FDBA74]" data-dlat="0.0038" data-dlng="0.0029">Out of Zone!</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hidden offscreen camera elements (strictly in-memory 320x240 JPEG, discarded immediately) -->
+    <video id="pocket-video" playsinline muted autoplay class="hidden"></video>
+    <canvas id="pocket-canvas" width="320" height="240" class="hidden"></canvas>
+  </main>
+
+  <footer class="border-t border-[#1E1810] px-4 py-3 text-center text-[11px] dim-text">
+    <a href="/emergency" class="underline hover:text-[#F5C77E]">Open Offline Emergency Card</a>
+    <span class="mx-2">·</span>
+    <a href="/family" class="underline hover:text-[#F5C77E]">Family Map</a>
+    <span class="mx-2">·</span>
+    <a href="/caregiver" class="underline hover:text-[#F5C77E]">Caregiver Studio</a>
+  </footer>
+
+  <!-- Pure OLED Black Touch-Shield Overlay (prevents accidental pocket taps) -->
+  <div id="touch-shield" class="fixed inset-0 z-50 hidden bg-black flex flex-col items-center justify-center p-8 text-center select-none">
+    <p class="text-[11px] uppercase tracking-[0.22em] text-[#5C4B32]">OLED Pocket Shield Active</p>
+    <p class="mt-3 text-sm text-[#8F744A]" id="shield-summary">24/7 Listening • Raw frames discarded</p>
+    <button type="button" id="unlock-shield-btn" class="mt-8 px-6 py-3 rounded-full border border-[#3D3122] text-xs text-[#B09162]">
+      Hold / Double-Tap to Wake Display
+    </button>
+  </div>
+
+  <script>
+    const HOME_LAT = {{ profile.home_lat | tojson }};
+    const HOME_LNG = {{ profile.home_lng | tojson }};
+    let voiceLang = localStorage.getItem('smriti_lang') || {{ profile.preferred_language | tojson }} || 'en';
+    let answerMode = 'proxy';
+    let isPaused = false;
+    let audioOnly = false;
+    let batteryPct = 82;
+    let simulatedLowBatt = false;
+    let wakeLock = null;
+    let cameraStream = null;
+    let recognition = null;
+    let speechBackoffMs = 1000;
+    let speechBuffer = '';
+    let ambientTimer = null;
+    let gpsTimer = null;
+    let taskPollTimer = null;
+    const remindedToday = new Set(JSON.parse(localStorage.getItem('smriti_reminded_' + new Date().toISOString().slice(0,10)) || '[]'));
+
+    const LANG_LOCALE = { mr: 'mr-IN', hi: 'hi-IN', en: 'en-IN' };
+
+    function updateLangButtons() {
+      document.querySelectorAll('[data-plang]').forEach(b => {
+        b.classList.toggle('active', b.dataset.plang === voiceLang);
+      });
+    }
+    document.querySelectorAll('[data-plang]').forEach(b => {
+      b.addEventListener('click', () => {
+        voiceLang = b.dataset.plang;
+        localStorage.setItem('smriti_lang', voiceLang);
+        updateLangButtons();
+        if (recognition) {
+          recognition.lang = LANG_LOCALE[voiceLang] || 'en-IN';
+          try { recognition.stop(); } catch {}
+        }
+      });
+    });
+
+    // Proxy vs Helper Mode toggle
+    document.getElementById('mode-proxy-btn').addEventListener('click', () => {
+      answerMode = 'proxy';
+      document.getElementById('mode-proxy-btn').classList.add('active');
+      document.getElementById('mode-helper-btn').classList.remove('active');
+    });
+    document.getElementById('mode-helper-btn').addEventListener('click', () => {
+      answerMode = 'helper';
+      document.getElementById('mode-helper-btn').classList.add('active');
+      document.getElementById('mode-proxy-btn').classList.remove('active');
+    });
+
+    // Screen Wake Lock + Auto-Recovery on visibilitychange
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator) || isPaused) {
+        document.getElementById('wakelock-status').textContent = 'Screen Wake Lock: browser unsupported (stay awake manually)';
+        return;
+      }
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        document.getElementById('wakelock-status').textContent = 'Screen Wake Lock: ACTIVE (auto-recovers on tab return)';
+        wakeLock.addEventListener('release', () => {
+          document.getElementById('wakelock-status').textContent = 'Screen Wake Lock: paused (will re-acquire automatically)';
+        });
+      } catch {
+        document.getElementById('wakelock-status').textContent = 'Screen Wake Lock: tap anywhere to activate';
+      }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !isPaused) requestWakeLock();
+    });
+
+    // Battery & Thermal Guard (<15% switches to audio-only)
+    async function initBattery() {
+      if ('getBattery' in navigator) {
+        try {
+          const batt = await navigator.getBattery();
+          const applyBatt = () => {
+            if (simulatedLowBatt) return;
+            batteryPct = Math.round(batt.level * 100);
+            updateBatteryState();
+          };
+          applyBatt();
+          batt.addEventListener('levelchange', applyBatt);
+          return;
+        } catch {}
+      }
+      updateBatteryState();
+    }
+
+    function updateBatteryState() {
+      document.getElementById('status-battery').textContent = `Battery ${batteryPct}%`;
+      if (batteryPct < 15 && !audioOnly) {
+        audioOnly = true;
+        stopCamera();
+        document.getElementById('status-camera').textContent = 'Audio-Only (Low Battery)';
+        document.getElementById('ambient-status').textContent = 'Battery <15%: camera disabled to preserve power. Audio-only observation active.';
+      } else if (batteryPct >= 15 && !isPaused) {
+        document.getElementById('status-camera').textContent = audioOnly ? 'Audio-Only' : 'Camera Ready';
+      }
+    }
+
+    document.getElementById('sim-low-batt-btn').addEventListener('click', () => {
+      simulatedLowBatt = !simulatedLowBatt;
+      batteryPct = simulatedLowBatt ? 12 : 82;
+      audioOnly = simulatedLowBatt;
+      if (simulatedLowBatt) stopCamera();
+      updateBatteryState();
+      document.getElementById('sim-low-batt-btn').textContent = simulatedLowBatt ? 'Restore 82% Battery' : 'Simulate <15% Battery';
+      sendLocationPing(HOME_LAT, HOME_LNG, 18, 'manual_demo');
+    });
+
+    // Camera (rear-facing outward)
+    async function startCamera() {
+      if (audioOnly || isPaused || !navigator.mediaDevices?.getUserMedia) return;
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 320 }, height: { ideal: 240 } },
+          audio: false
+        });
+        document.getElementById('pocket-video').srcObject = cameraStream;
+        document.getElementById('status-camera').textContent = 'Camera Active';
+      } catch {
+        document.getElementById('status-camera').textContent = 'Audio-Only (No Cam)';
+      }
+    }
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+    }
+
+    // Continuous 24/7 SpeechRecognition with backoff restart
+    function startSpeechRecognition() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR || isPaused) {
+        document.getElementById('last-speech-heard').textContent = 'Manual text bar active (SpeechRecognition unavailable)';
+        return;
+      }
+      if (recognition) { try { recognition.stop(); } catch {} }
+      recognition = new SR();
+      recognition.continuous = true;
+      recognition.interimResults = false;
+      recognition.lang = LANG_LOCALE[voiceLang] || 'en-IN';
+
+      recognition.onstart = () => {
+        speechBackoffMs = 1000;
+        document.getElementById('dot-mic').style.background = '#F5C77E';
+      };
+      recognition.onresult = (event) => {
+        const idx = event.results.length - 1;
+        const transcript = (event.results[idx][0].transcript || '').trim();
+        if (!transcript) return;
+        speechBuffer = (speechBuffer + ' ' + transcript).trim().slice(-400);
+        document.getElementById('last-speech-heard').textContent = `Heard: “${transcript.slice(0, 48)}”`;
+        if (transcript.includes('?') || transcript.split(' ').length >= 3) {
+          askPocket(transcript);
+        }
+      };
+      recognition.onerror = () => {
+        speechBackoffMs = Math.min(12000, speechBackoffMs * 1.6);
+      };
+      recognition.onend = () => {
+        if (!isPaused) {
+          setTimeout(() => { if (!isPaused) startSpeechRecognition(); }, speechBackoffMs);
+        }
+      };
+      try { recognition.start(); } catch {}
+    }
+
+    // Ambient Snapshot (320x240 JPEG in RAM, immediately cleared)
+    async function captureAmbientSnapshot() {
+      if (isPaused) return;
+      let imageBase64 = '';
+      const mode = (!audioOnly && cameraStream) ? 'audio+vision' : 'audio-only';
+      if (mode === 'audio+vision') {
+        const video = document.getElementById('pocket-video');
+        const canvas = document.getElementById('pocket-canvas');
+        const ctx = canvas.getContext('2d');
+        if (video.readyState >= 2) {
+          ctx.drawImage(video, 0, 0, 320, 240);
+          imageBase64 = canvas.toDataURL('image/jpeg', 0.55);
+          // Immediately clear canvas buffer for bystander privacy
+          ctx.clearRect(0, 0, 320, 240);
+        }
+      }
+      const buf = speechBuffer;
+      speechBuffer = '';
+
+      try {
+        const res = await fetch('/api/ambient', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_base64: imageBase64, speech_buffer: buf, mode })
+        });
+        imageBase64 = ''; // drop JS string reference immediately
+        const data = await res.json();
+        document.getElementById('ambient-privacy-pill').textContent = 'Frame discarded (0B saved)';
+        document.getElementById('ambient-status').textContent = `${data.timestamp.slice(11,16)} · ${data.summary}`;
+      } catch {
+        document.getElementById('ambient-status').textContent = 'Ambient sync deferred (offline).';
+      }
+    }
+
+    // Live Location Beacon
+    async function sendLocationPing(lat, lng, accuracy = 15, source = 'gps') {
+      try {
+        const res = await fetch('/api/location/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ latitude: lat, longitude: lng, accuracy, battery_pct: batteryPct, source })
+        });
+        const data = await res.json();
+        const badge = document.getElementById('gps-distance-pill');
+        badge.textContent = `${Math.round(data.distance_from_home_m)} m from home`;
+        badge.style.color = data.out_of_zone ? '#FDBA74' : '#9CC5A1';
+        document.getElementById('status-gps').textContent = data.out_of_zone ? 'GPS: OUT OF ZONE' : 'GPS Active';
+      } catch {
+        document.getElementById('status-gps').textContent = 'GPS Offline';
+      }
+    }
+
+    function pollRealGPS() {
+      if (isPaused || !('geolocation' in navigator)) return;
+      navigator.geolocation.getCurrentPosition(
+        (pos) => sendLocationPing(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, 'gps'),
+        () => { document.getElementById('status-gps').textContent = 'GPS Manual Demo'; },
+        { enableHighAccuracy: false, timeout: 8000 }
+      );
+    }
+
+    // Proactive Daily Task Reminders (with duplicate suppression)
+    async function pollTaskReminders() {
+      if (isPaused) return;
+      try {
+        const res = await fetch('/api/tasks');
+        const data = await res.json();
+        const hhmm = new Date().toTimeString().slice(0, 5);
+        for (const t of (data.tasks || [])) {
+          if (!t.completed && t.scheduled_time === hhmm && !remindedToday.has(t.id)) {
+            remindedToday.add(t.id);
+            localStorage.setItem('smriti_reminded_' + new Date().toISOString().slice(0,10), JSON.stringify([...remindedToday]));
+            const label = voiceLang === 'mr' ? (t.title_mr || t.title_en) : (voiceLang === 'hi' ? (t.title_hi || t.title_en) : t.title_en);
+            const msg = voiceLang === 'mr'
+              ? `आता ${t.scheduled_time} वाजले आहेत. शांतपणे आठवण: ${label}.`
+              : (voiceLang === 'hi' ? `अब ${t.scheduled_time} बजे हैं। एक प्यारी याद दिला रहा हूँ: ${label}।` : `Gentle reminder: it is ${t.scheduled_time}, time for ${label}.`);
+            speakText(msg, 0.9);
+            document.getElementById('answer-box').classList.remove('hidden');
+            document.getElementById('answer-mode-badge').textContent = 'Proactive Reminder';
+            document.getElementById('answer-text').textContent = msg;
+            break;
+          }
+        }
+      } catch {}
+    }
+
+    // Web Speech API spoken output at 0.9x calm speed
+    function speakText(text, rate = 0.9) {
+      if (!('speechSynthesis' in window) || isPaused) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = rate;
+      u.lang = LANG_LOCALE[voiceLang] || 'en-IN';
+      const voices = window.speechSynthesis.getVoices();
+      const match = voices.find(v => v.lang.toLowerCase().startsWith(voiceLang)) || voices.find(v => v.lang.toLowerCase().includes('in'));
+      if (match) u.voice = match;
+      window.speechSynthesis.speak(u);
+    }
+
+    // Patient-Proxy Voice Answering (POST /api/pocket-ask)
+    async function askPocket(question, langOverride) {
+      const q = (question || '').trim();
+      if (!q) return;
+      const reqLang = langOverride || voiceLang;
+      if (langOverride && langOverride !== voiceLang) {
+        voiceLang = langOverride;
+        updateLangButtons();
+      }
+      const box = document.getElementById('answer-box');
+      box.classList.remove('hidden');
+      document.getElementById('answer-text').textContent = 'Thinking calmly…';
+      document.getElementById('comfort-card').classList.add('hidden');
+      document.getElementById('repeat-warning').classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/pocket-ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q, mode: answerMode, language: reqLang })
+        });
+        const data = await res.json();
+        document.getElementById('answer-mode-badge').textContent =
+          data.is_distress ? 'Whisper-First De-Escalation' : (data.mode === 'proxy' ? 'Proxy Mode (Patient Voice)' : 'Helper Mode (Assistant)');
+        document.getElementById('answer-meta-badge').textContent = `${data.language.toUpperCase()} · 0.9× · ${data.generated_by}`;
+        document.getElementById('answer-text').textContent = data.answer;
+        speakText(data.answer, 0.9);
+
+        if (data.is_repeat_loop) {
+          const rw = document.getElementById('repeat-warning');
+          rw.textContent = `Repeat-question loop flagged (${data.repeat_count_15m}× in 15 min on topic '${data.topic_key}'). Caregiver alerted gently.`;
+          rw.classList.remove('hidden');
+        }
+        if (data.is_distress && data.comfort_memory) {
+          const cm = data.comfort_memory;
+          document.getElementById('comfort-img').src = cm.image_path;
+          document.getElementById('comfort-title').textContent = data.language === 'mr' ? (cm.title_mr || cm.title) : (data.language === 'hi' ? (cm.title_hi || cm.title) : cm.title);
+          document.getElementById('comfort-story').textContent = data.language === 'mr' ? (cm.story_mr || cm.story_en) : (data.language === 'hi' ? (cm.story_hi || cm.story_en) : cm.story_en);
+          document.getElementById('comfort-call-btn').href = `tel:${data.caregiver_phone}`;
+          document.getElementById('comfort-card').classList.remove('hidden');
+        }
+      } catch {
+        document.getElementById('answer-text').textContent = 'Offline right now. Use the Emergency Card if you need immediate help.';
+      }
+    }
+
+    document.getElementById('pocket-ask-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('pocket-question');
+      askPocket(inp.value);
+      inp.value = '';
+    });
+
+    document.querySelectorAll('.quick-q').forEach(b => {
+      b.addEventListener('click', () => askPocket(b.dataset.q, b.dataset.lang));
+    });
+
+    document.querySelectorAll('.pin-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        const lat = HOME_LAT + parseFloat(b.dataset.dlat);
+        const lng = HOME_LNG + parseFloat(b.dataset.dlng);
+        sendLocationPing(lat, lng, 12, 'manual_demo');
+      });
+    });
+
+    document.getElementById('ambient-now-btn').addEventListener('click', captureAmbientSnapshot);
+
+    // Privacy Pause button
+    document.getElementById('privacy-pause-btn').addEventListener('click', () => {
+      isPaused = !isPaused;
+      const btn = document.getElementById('privacy-pause-btn');
+      btn.textContent = isPaused ? 'Resume Co-Pilot' : 'Privacy Pause';
+      btn.classList.toggle('oled-paused', isPaused);
+      if (isPaused) {
+        stopCamera();
+        if (recognition) { try { recognition.stop(); } catch {} }
+        if (wakeLock) { try { wakeLock.release(); } catch {} }
+        document.getElementById('dot-mic').style.background = '#7C2D12';
+        document.getElementById('status-listening').lastElementChild.textContent = 'Paused';
+        document.getElementById('status-camera').textContent = 'Camera Off';
+      } else {
+        document.getElementById('status-listening').lastElementChild.textContent = '24/7 Listening';
+        startAllSensors();
+      }
+    });
+
+    // Touch shield overlay
+    document.getElementById('shield-toggle-btn').addEventListener('click', () => {
+      document.getElementById('touch-shield').classList.remove('hidden');
+      document.getElementById('shield-summary').textContent = isPaused ? 'Privacy Paused' : `24/7 Listening • ${audioOnly ? 'Audio-Only' : 'Camera'} • Battery ${batteryPct}%`;
+    });
+    let lastTap = 0;
+    document.getElementById('touch-shield').addEventListener('click', () => {
+      const now = Date.now();
+      if (now - lastTap < 450) {
+        document.getElementById('touch-shield').classList.add('hidden');
+      }
+      lastTap = now;
+    });
+    document.getElementById('unlock-shield-btn').addEventListener('dblclick', () => {
+      document.getElementById('touch-shield').classList.add('hidden');
+    });
+
+    function startAllSensors() {
+      requestWakeLock();
+      initBattery();
+      startCamera();
+      startSpeechRecognition();
+      pollRealGPS();
+      clearInterval(ambientTimer);
+      clearInterval(gpsTimer);
+      clearInterval(taskPollTimer);
+      ambientTimer = setInterval(captureAmbientSnapshot, 35000);
+      gpsTimer = setInterval(pollRealGPS, 18000);
+      taskPollTimer = setInterval(pollTaskReminders, 30000);
+    }
+
+    document.getElementById('start-sensors-btn').addEventListener('click', () => {
+      startAllSensors();
+      document.getElementById('start-sensors-btn').textContent = 'Sensors Active';
+    });
+
+    updateLangButtons();
+    initBattery();
+    requestWakeLock();
+  </script>
+</body>
+</html>

@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smriti AI — Memory Companion Album</title>
+  <meta name="description" content="A calm, high-contrast family memory album and daily routine companion for elders." />
+  <meta name="theme-color" content="#9A3412" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --paper: #FAF7F2;
+      --paper-card: #FFFFFF;
+      --ink: #1A1817;
+      --ink-muted: #5C5550;
+      --line: #E5DDD5;
+      --accent: #9A3412;
+      --accent-soft: #FEF3EC;
+      --amber: #B45309;
+      --sage: #2D5A3D;
+      --sage-soft: #EEF5F0;
+    }
+    html, body {
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-editorial {
+      font-family: 'Fraunces', 'Noto Sans Devanagari', Georgia, serif;
+      letter-spacing: -0.02em;
+    }
+    .hairline { border: 1px solid var(--line); }
+    .hairline-b { border-bottom: 1px solid var(--line); }
+    .memory-card {
+      background: var(--paper-card);
+      border: 1px solid var(--line);
+      transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+    }
+    .memory-card:hover {
+      transform: translateY(-2px);
+      border-color: #C9BCAE;
+      box-shadow: 0 10px 28px rgba(26, 24, 23, 0.06);
+    }
+    .memory-card img {
+      transition: transform 500ms ease;
+    }
+    .memory-card:hover img {
+      transform: scale(1.025);
+    }
+    .task-chip {
+      background: var(--paper-card);
+      border: 1px solid var(--line);
+      transition: background-color 180ms ease, border-color 180ms ease;
+    }
+    .task-chip.is-done {
+      background: var(--sage-soft);
+      border-color: #B8D4C2;
+    }
+    .lang-btn {
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--ink-muted);
+      transition: all 150ms ease;
+    }
+    .lang-btn.active {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #FFFFFF;
+      transition: background-color 150ms ease;
+    }
+    .btn-primary:hover { background: #7C2D12; }
+    .nav-link {
+      color: var(--ink-muted);
+      transition: color 150ms ease;
+    }
+    .nav-link:hover, .nav-link.active {
+      color: var(--ink);
+    }
+    .nav-link.active {
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 6px;
+      text-decoration-color: var(--accent);
+      text-decoration-thickness: 2px;
+    }
+    /* Subtle paper texture feel via radial grain */
+    .paper-surface {
+      background-image: radial-gradient(rgba(26, 24, 23, 0.025) 0.5px, transparent 0.5px);
+      background-size: 14px 14px;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade { animation: fadeIn 260ms ease-out both; }
+  </style>
+</head>
+<body class="paper-surface min-h-screen flex flex-col">
+  <!-- Dignified Top Header -->
+  <header class="sticky top-0 z-30 bg-[#FAF7F2] hairline-b">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2.5 shrink-0" id="brand-home-link">
+        <img src="/static/icon.svg" alt="Smriti AI" class="w-8 h-8 rounded-lg" />
+        <span class="font-editorial text-xl font-medium tracking-tight text-[#1A1817]">Smriti AI</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm" aria-label="Primary navigation">
+        <a href="/" class="nav-link active" id="nav-album">Album</a>
+        <a href="/caregiver" class="nav-link" id="nav-caregiver">Caregiver</a>
+        <a href="/pocket" class="nav-link" id="nav-pocket">Pocket Mode</a>
+        <a href="/family" class="nav-link" id="nav-family">Family Map</a>
+        <a href="/report" class="nav-link" id="nav-report">Doctor Report</a>
+        <a href="/emergency" class="nav-link text-[#9A3412] font-medium" id="nav-emergency">Emergency Card</a>
+      </nav>
+
+      <!-- Large accessible language switcher -->
+      <div class="flex items-center gap-1.5" role="group" aria-label="Choose language">
+        <button type="button" data-lang="mr" class="lang-btn px-3 py-1.5 rounded-full text-sm font-medium min-h-[38px]" id="lang-mr">मराठी</button>
+        <button type="button" data-lang="hi" class="lang-btn px-3 py-1.5 rounded-full text-sm font-medium min-h-[38px]" id="lang-hi">हिंदी</button>
+        <button type="button" data-lang="en" class="lang-btn px-3 py-1.5 rounded-full text-sm font-medium min-h-[38px]" id="lang-en">English</button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Strip -->
+    <nav class="md:hidden flex items-center gap-4 px-5 pb-3 overflow-x-auto text-sm whitespace-nowrap" aria-label="Mobile navigation">
+      <a href="/" class="nav-link active">Album</a>
+      <a href="/caregiver" class="nav-link">Caregiver</a>
+      <a href="/pocket" class="nav-link">Pocket</a>
+      <a href="/family" class="nav-link">Family</a>
+      <a href="/report" class="nav-link">Report</a>
+      <a href="/emergency" class="nav-link text-[#9A3412] font-medium">Emergency</a>
+    </nav>
+  </header>
+
+  <main class="max-w-6xl w-full mx-auto px-5 sm:px-8 py-8 sm:py-12 flex-1">
+    <!-- Warm Editorial Greeting -->
+    <section class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 hairline-b">
+      <div>
+        <p class="text-xs uppercase tracking-[0.14em] text-[#9A3412] font-semibold mb-2" id="today-date-label">Today</p>
+        <h1 class="font-editorial text-4xl sm:text-5xl font-medium text-[#1A1817] leading-tight" id="greeting-heading">
+          Welcome, {{ profile.patient_name.split()[0] }}
+        </h1>
+        <p class="mt-2 text-lg text-[#5C5550] max-w-2xl" id="greeting-sub">
+          Tap any family photograph to hear its story slowly, or check off today’s calm routines below.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2.5">
+        <a href="/pocket" class="inline-flex items-center gap-2 px-5 py-3 rounded-full hairline bg-[#1A1817] text-[#F5C77E] text-sm font-medium hover:bg-[#2C2826] transition" id="launch-pocket-btn">
+          <span>Shirt-Pocket Mode</span>
+        </a>
+        <a href="/emergency" class="inline-flex items-center gap-2 px-5 py-3 rounded-full hairline bg-white text-[#9A3412] text-sm font-semibold hover:bg-[#FEF3EC] transition" id="open-emergency-btn">
+          <span>Emergency Card</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Today's Routine Strip -->
+    <section class="py-8 hairline-b" aria-labelledby="routine-heading">
+      <div class="flex flex-wrap items-baseline justify-between gap-3 mb-5">
+        <div>
+          <h2 class="font-editorial text-2xl sm:text-3xl font-medium" id="routine-heading">Today’s Routine</h2>
+          <p class="text-sm text-[#5C5550] mt-1" id="routine-progress-text">Loading today’s gentle schedule…</p>
+        </div>
+        <span class="text-sm font-medium text-[#2D5A3D] bg-[#EEF5F0] border border-[#B8D4C2] px-3.5 py-1.5 rounded-full" id="routine-count-pill">0 / 0 done</span>
+      </div>
+
+      <div id="tasks-strip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="task-chip rounded-2xl p-5 text-[#5C5550]">Loading routines…</div>
+      </div>
+    </section>
+
+    <!-- Editorial Memory Gallery -->
+    <section class="pt-10 pb-8" aria-labelledby="memories-heading">
+      <div class="flex flex-wrap items-baseline justify-between gap-3 mb-7">
+        <div>
+          <h2 class="font-editorial text-2xl sm:text-3xl font-medium" id="memories-heading">Approved Family Memories</h2>
+          <p class="text-sm text-[#5C5550] mt-1" id="memories-sub">
+            Caregiver-verified moments. Tap any photograph for fullscreen storytelling and paced audio narration.
+          </p>
+        </div>
+        <a href="/caregiver" class="text-sm font-medium text-[#9A3412] hover:underline" id="add-memory-link">+ Add or review memories in Caregiver Studio</a>
+      </div>
+
+      <div id="memories-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+        <div class="p-8 hairline rounded-2xl bg-white text-[#5C5550]">Loading family photographs…</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Quiet Footer -->
+  <footer class="hairline-b border-t border-[#E5DDD5] border-b-0 bg-[#FAF7F2]">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-[#5C5550]">
+      <p>Smriti AI is a gentle memory aid and companion — not a medical cure or diagnostic device.</p>
+      <div class="flex items-center gap-4">
+        <a href="/caregiver" class="hover:text-[#1A1817]">Caregiver Studio</a>
+        <a href="/report" class="hover:text-[#1A1817]">Clinical Summary</a>
+        <a href="/emergency" class="hover:text-[#9A3412] font-medium">Offline Emergency Card</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Fullscreen Storytelling Lightbox Modal -->
+  <div id="story-modal" class="fixed inset-0 z-50 hidden bg-[#1A1817]/95 text-[#FAF7F2] flex flex-col" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="flex items-center justify-between px-5 sm:px-8 py-4 border-b border-white/10">
+      <div class="flex items-center gap-3 text-sm text-[#E5DDD5]">
+        <span id="modal-meta">Family Memory</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="modal-prev-btn" class="px-4 py-2 rounded-full border border-white/25 hover:bg-white/10 text-sm min-h-[44px]" aria-label="Previous memory">← Prev</button>
+        <button type="button" id="modal-next-btn" class="px-4 py-2 rounded-full border border-white/25 hover:bg-white/10 text-sm min-h-[44px]" aria-label="Next memory">Next →</button>
+        <button type="button" id="modal-close-btn" class="ml-2 px-5 py-2 rounded-full bg-white text-[#1A1817] font-semibold text-sm min-h-[44px] hover:bg-[#FAF7F2]" aria-label="Close storytelling view">Close</button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto px-5 sm:px-10 py-6 sm:py-8">
+      <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center min-h-full">
+        <div class="lg:col-span-7">
+          <div class="rounded-2xl overflow-hidden border border-white/15 bg-black/30">
+            <img id="modal-image" src="" alt="" class="w-full max-h-[65vh] object-contain mx-auto" />
+          </div>
+        </div>
+        <div class="lg:col-span-5 flex flex-col gap-5">
+          <div>
+            <p id="modal-event-pill" class="text-xs uppercase tracking-[0.16em] text-[#F5C77E] font-semibold mb-2"></p>
+            <h2 id="modal-title" class="font-editorial text-3xl sm:text-4xl font-medium leading-tight text-white"></h2>
+            <p id="modal-people" class="mt-2 text-sm text-[#D6CEC5]"></p>
+          </div>
+
+          <p id="modal-story" class="text-xl sm:text-2xl leading-relaxed text-[#FAF7F2]/95 font-normal"></p>
+
+          <!-- Paced Narration Controls (0.88x rate) -->
+          <div class="pt-3 flex flex-wrap items-center gap-3">
+            <button type="button" id="modal-speak-btn" class="inline-flex items-center gap-2.5 px-6 py-4 rounded-full bg-[#9A3412] hover:bg-[#B45309] text-white font-semibold text-base min-h-[54px] transition">
+              <span aria-hidden="true">▶</span>
+              <span id="modal-speak-label">Listen Slowly (0.88×)</span>
+            </button>
+            <button type="button" id="modal-stop-btn" class="px-5 py-4 rounded-full border border-white/30 hover:bg-white/10 text-sm font-medium min-h-[54px]">Stop</button>
+          </div>
+          <p id="modal-narration-status" class="text-xs text-[#D6CEC5]"></p>
+
+          <!-- In-modal language switch -->
+          <div class="pt-2 flex items-center gap-2">
+            <button type="button" data-modal-lang="mr" class="px-3.5 py-2 rounded-full border border-white/25 text-xs hover:bg-white/10">मराठी</button>
+            <button type="button" data-modal-lang="hi" class="px-3.5 py-2 rounded-full border border-white/25 text-xs hover:bg-white/10">हिंदी</button>
+            <button type="button" data-modal-lang="en" class="px-3.5 py-2 rounded-full border border-white/25 text-xs hover:bg-white/10">English</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PATIENT_FIRST_NAME = {{ profile.patient_name.split()[0] | tojson }};
+    const DEFAULT_LANG = {{ profile.preferred_language | tojson }};
+
+    const COPY = {
+      en: {
+        greeting: `Welcome, ${PATIENT_FIRST_NAME}`,
+        greetingSub: 'Tap any family photograph to hear its story slowly, or mark today’s calm routines done.',
+        routineHeading: 'Today’s Routine',
+        memoriesHeading: 'Approved Family Memories',
+        memoriesSub: 'Caregiver-verified moments. Tap any photo for fullscreen storytelling and paced audio (0.88×).',
+        doneBtn: 'Mark Done',
+        doneLabel: 'Done',
+        listenBtn: 'Listen Slowly (0.88×)',
+        speaking: 'Speaking gently at 0.88× speed…',
+        stopped: 'Tap Listen to hear this memory read aloud.',
+        emptyMemories: 'No approved memories yet. Review pending photos in Caregiver Studio.',
+        speechLang: 'en-IN',
+        dateLocale: 'en-IN',
+        addMemory: '+ Add or review memories in Caregiver Studio',
+        tapRead: 'Tap to read & listen'
+      },
+      mr: {
+        greeting: `नमस्कार, ${PATIENT_FIRST_NAME} जी`,
+        greetingSub: 'कोणत्याही कौटुंबिक फोटोवर टॅप करून शांतपणे गोष्ट ऐका किंवा आजची कामे पूर्ण झाल्याची नोंद करा.',
+        routineHeading: 'आजची दिनचर्या',
+        memoriesHeading: 'मंजूर कौटुंबिक आठवणी',
+        memoriesSub: 'काळजीवाहकाने तपासलेले क्षण. मोठ्या फोटोसाठी व संथ आवाजात ऐकण्यासाठी टॅप करा (0.88×).',
+        doneBtn: 'पूर्ण झाले',
+        doneLabel: 'झाले',
+        listenBtn: 'हळू आवाजात ऐका (0.88×)',
+        speaking: 'शांत व संथ आवाजात गोष्ट वाचली जात आहे…',
+        stopped: 'गोष्ट ऐकण्यासाठी “हळू आवाजात ऐका” दाबा.',
+        emptyMemories: 'अजून कोणतीही मंजूर आठवण नाही. केअरगिव्हर स्टुडिओमध्ये फोटो तपासा.',
+        speechLang: 'mr-IN',
+        dateLocale: 'mr-IN',
+        addMemory: '+ केअरगिव्हर स्टुडिओमध्ये आठवणी जोडा किंवा मंजूर करा',
+        tapRead: 'पाहा व ऐका'
+      },
+      hi: {
+        greeting: `नमस्ते, ${PATIENT_FIRST_NAME} जी`,
+        greetingSub: 'किसी भी पारिवारिक तस्वीर पर टैप करके शांत कहानी सुनें, या आज के काम पूरे करें।',
+        routineHeading: 'आज की दिनचर्या',
+        memoriesHeading: 'स्वीकृत पारिवारिक यादें',
+        memoriesSub: 'देखभालकर्ता द्वारा सत्यापित पल। कहानी देखने और धीमी आवाज़ में सुनने के लिए टैप करें (0.88×).',
+        doneBtn: 'पूरा हुआ',
+        doneLabel: 'हो गया',
+        listenBtn: 'धीरे से सुनें (0.88×)',
+        speaking: 'शांत और धीमी गति से कहानी सुनाई जा रही है…',
+        stopped: 'कहानी सुनने के लिए “धीरे से सुनें” बटन दबाएँ।',
+        emptyMemories: 'अभी कोई स्वीकृत याद नहीं है। केयरगिवर स्टूडियो में फोटो जाँचें।',
+        speechLang: 'hi-IN',
+        dateLocale: 'hi-IN',
+        addMemory: '+ केयरगिवर स्टूडियो में यादें जोड़ें या स्वीकार करें',
+        tapRead: 'देखें और सुनें'
+      }
+    };
+
+    const CATEGORY_LABELS = {
+      medicine: { en: 'Medicine', mr: 'औषध', hi: 'दवा' },
+      meal: { en: 'Meal', mr: 'जेवण', hi: 'भोजन' },
+      hydration: { en: 'Water', mr: 'पाणी', hi: 'पानी' },
+      walk: { en: 'Walk', mr: 'फेरफटका', hi: 'सैर' },
+      appointment: { en: 'Visit', mr: 'भेट', hi: 'भेट' },
+      routine: { en: 'Routine', mr: 'दिनचर्या', hi: 'दिनचर्या' }
+    };
+
+    let currentLang = localStorage.getItem('smriti_lang') || DEFAULT_LANG || 'en';
+    if (!COPY[currentLang]) currentLang = 'en';
+
+    let memories = [];
+    let tasks = [];
+    let activeMemoryIndex = -1;
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem('smriti_lang', lang);
+      const c = COPY[lang];
+      document.documentElement.lang = lang;
+
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.lang === lang);
+      });
+      document.getElementById('greeting-heading').textContent = c.greeting;
+      document.getElementById('greeting-sub').textContent = c.greetingSub;
+      document.getElementById('routine-heading').textContent = c.routineHeading;
+      document.getElementById('memories-heading').textContent = c.memoriesHeading;
+      document.getElementById('memories-sub').textContent = c.memoriesSub;
+      document.getElementById('add-memory-link').textContent = c.addMemory;
+      document.getElementById('modal-speak-label').textContent = c.listenBtn;
+
+      try {
+        const formatted = new Intl.DateTimeFormat(c.dateLocale, {
+          weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+        }).format(new Date());
+        document.getElementById('today-date-label').textContent = formatted;
+      } catch {
+        document.getElementById('today-date-label').textContent = new Date().toDateString();
+      }
+
+      renderTasks();
+      renderMemories();
+      if (activeMemoryIndex >= 0 && !document.getElementById('story-modal').classList.contains('hidden')) {
+        populateModal(activeMemoryIndex);
+      }
+    }
+
+    function getTaskTitle(t) {
+      if (currentLang === 'mr') return t.title_mr || t.title_en;
+      if (currentLang === 'hi') return t.title_hi || t.title_en;
+      return t.title_en;
+    }
+
+    function getMemoryTitle(m) {
+      if (currentLang === 'mr') return m.title_mr || m.title;
+      if (currentLang === 'hi') return m.title_hi || m.title;
+      return m.title;
+    }
+
+    function getMemoryStory(m) {
+      if (currentLang === 'mr') return m.story_mr || m.story_en;
+      if (currentLang === 'hi') return m.story_hi || m.story_en;
+      return m.story_en;
+    }
+
+    function renderTasks() {
+      const strip = document.getElementById('tasks-strip');
+      const c = COPY[currentLang];
+      const doneCount = tasks.filter(t => t.completed).length;
+      document.getElementById('routine-count-pill').textContent = `${doneCount} / ${tasks.length} ${c.doneLabel}`;
+      document.getElementById('routine-progress-text').textContent =
+        tasks.length === 0 ? 'No routines scheduled yet.' : `${doneCount} of ${tasks.length} calm routines completed today.`;
+
+      if (!tasks.length) {
+        strip.innerHTML = `<div class="task-chip rounded-2xl p-6 text-[#5C5550] col-span-full">No tasks yet. Add daily routines from Caregiver Studio.</div>`;
+        return;
+      }
+
+      strip.innerHTML = tasks.map(t => {
+        const done = Boolean(t.completed);
+        const cat = (CATEGORY_LABELS[t.category] || CATEGORY_LABELS.routine)[currentLang];
+        return `
+          <article class="task-chip ${done ? 'is-done' : ''} rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#9A3412]">
+                  <span>${esc(t.scheduled_time)}</span>
+                  <span class="text-[#C9BCAE]">•</span>
+                  <span class="text-[#5C5550]">${esc(cat)}</span>
+                </div>
+                <h3 class="mt-1.5 text-lg font-medium leading-snug text-[#1A1817] ${done ? 'line-through opacity-75' : ''}">
+                  ${esc(getTaskTitle(t))}
+                </h3>
+                ${t.notes ? `<p class="mt-1 text-xs text-[#5C5550]">${esc(t.notes)}</p>` : ''}
+              </div>
+            </div>
+            <button
+              type="button"
+              onclick="toggleTask(${t.id}, ${done ? 0 : 1})"
+              class="w-full min-h-[50px] rounded-xl text-base font-semibold transition flex items-center justify-center gap-2 ${
+                done
+                  ? 'bg-[#2D5A3D] text-white hover:bg-[#234730]'
+                  : 'bg-[#FAF7F2] border border-[#1A1817] text-[#1A1817] hover:bg-[#1A1817] hover:text-white'
+              }"
+              id="task-btn-${t.id}"
+            >
+              ${done ? `<span>✓</span><span>${esc(c.doneLabel)}</span>` : `<span>${esc(c.doneBtn)}</span>`}
+            </button>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderMemories() {
+      const grid = document.getElementById('memories-grid');
+      const c = COPY[currentLang];
+      if (!memories.length) {
+        grid.innerHTML = `<div class="p-8 hairline rounded-2xl bg-white text-[#5C5550] col-span-full">${esc(c.emptyMemories)}</div>`;
+        return;
+      }
+
+      grid.innerHTML = memories.map((m, idx) => `
+        <article class="memory-card rounded-2xl overflow-hidden flex flex-col cursor-pointer animate-fade" style="animation-delay:${Math.min(idx * 60, 300)}ms" onclick="openStoryModal(${idx})" id="memory-card-${m.id}" tabindex="0" role="button" aria-label="Open memory ${esc(getMemoryTitle(m))}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStoryModal(${idx});}">
+          <div class="aspect-[4/3] overflow-hidden bg-[#EDE7DE]">
+            <img src="${esc(m.image_path)}" alt="${esc(getMemoryTitle(m))}" class="w-full h-full object-cover" loading="lazy" />
+          </div>
+          <div class="p-6 flex flex-col flex-1 justify-between gap-4">
+            <div>
+              <p class="text-xs uppercase tracking-[0.12em] text-[#9A3412] font-semibold">
+                ${esc(m.festival_or_event || 'Memory')}${m.year_approx ? ` · ${esc(m.year_approx)}` : ''}
+              </p>
+              <h3 class="mt-2 font-editorial text-2xl font-medium leading-snug text-[#1A1817]">
+                ${esc(getMemoryTitle(m))}
+              </h3>
+              <p class="mt-2 text-sm text-[#5C5550] line-clamp-2 leading-relaxed">
+                ${esc(getMemoryStory(m))}
+              </p>
+            </div>
+            <div class="pt-3 border-t border-[#E5DDD5] flex items-center justify-between text-xs font-medium text-[#5C5550]">
+              <span class="truncate pr-2">${esc(m.location || 'Home')}</span>
+              <span class="text-[#9A3412] shrink-0">${esc(c.tapRead)} →</span>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    async function loadData() {
+      try {
+        const [memRes, taskRes] = await Promise.all([
+          fetch('/api/memories?status=approved'),
+          fetch('/api/tasks')
+        ]);
+        const memData = await memRes.json();
+        const taskData = await taskRes.json();
+        memories = memData.memories || [];
+        tasks = taskData.tasks || [];
+        renderTasks();
+        renderMemories();
+      } catch (err) {
+        console.error('Failed to load companion album:', err);
+      }
+    }
+
+    async function toggleTask(taskId, completed) {
+      try {
+        const res = await fetch(`/api/tasks/${taskId}/toggle`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ completed })
+        });
+        if (!res.ok) return;
+        const target = tasks.find(t => t.id === taskId);
+        if (target) target.completed = completed;
+        renderTasks();
+      } catch (err) {
+        console.error('Toggle failed:', err);
+      }
+    }
+
+    function stopSpeech() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      document.getElementById('modal-narration-status').textContent = COPY[currentLang].stopped;
+    }
+
+    function speakStory() {
+      if (activeMemoryIndex < 0 || !memories[activeMemoryIndex]) return;
+      if (!('speechSynthesis' in window)) {
+        document.getElementById('modal-narration-status').textContent = 'Audio narration is not supported in this browser.';
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const text = getMemoryStory(memories[activeMemoryIndex]);
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 0.88;
+      utter.pitch = 1.0;
+      utter.lang = COPY[currentLang].speechLang;
+
+      const voices = window.speechSynthesis.getVoices();
+      const matched = voices.find(v => v.lang.toLowerCase().startsWith(currentLang)) ||
+                      voices.find(v => v.lang.toLowerCase().includes('in'));
+      if (matched) utter.voice = matched;
+
+      utter.onstart = () => {
+        document.getElementById('modal-narration-status').textContent = COPY[currentLang].speaking;
+      };
+      utter.onend = () => {
+        document.getElementById('modal-narration-status').textContent = COPY[currentLang].stopped;
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function populateModal(index) {
+      const m = memories[index];
+      if (!m) return;
+      document.getElementById('modal-image').src = m.image_path;
+      document.getElementById('modal-image').alt = getMemoryTitle(m);
+      document.getElementById('modal-title').textContent = getMemoryTitle(m);
+      document.getElementById('modal-story').textContent = getMemoryStory(m);
+      document.getElementById('modal-event-pill').textContent =
+        [m.festival_or_event, m.year_approx].filter(Boolean).join(' · ') || 'Cherished Memory';
+      document.getElementById('modal-people').textContent =
+        [m.people, m.location].filter(Boolean).join(' — ');
+      document.getElementById('modal-meta').textContent = `${index + 1} of ${memories.length}`;
+      document.getElementById('modal-narration-status').textContent = COPY[currentLang].stopped;
+      document.getElementById('modal-speak-label').textContent = COPY[currentLang].listenBtn;
+    }
+
+    function openStoryModal(index) {
+      activeMemoryIndex = index;
+      populateModal(index);
+      document.getElementById('story-modal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      speakStory();
+    }
+
+    function closeStoryModal() {
+      stopSpeech();
+      document.getElementById('story-modal').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    document.querySelectorAll('.lang-btn').forEach(btn => {
+      btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
+    });
+    document.querySelectorAll('[data-modal-lang]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyLanguage(btn.dataset.modalLang);
+        speakStory();
+      });
+    });
+
+    document.getElementById('modal-close-btn').addEventListener('click', closeStoryModal);
+    document.getElementById('modal-speak-btn').addEventListener('click', speakStory);
+    document.getElementById('modal-stop-btn').addEventListener('click', stopSpeech);
+    document.getElementById('modal-prev-btn').addEventListener('click', () => {
+      if (!memories.length) return;
+      activeMemoryIndex = (activeMemoryIndex - 1 + memories.length) % memories.length;
+      populateModal(activeMemoryIndex);
+      speakStory();
+    });
+    document.getElementById('modal-next-btn').addEventListener('click', () => {
+      if (!memories.length) return;
+      activeMemoryIndex = (activeMemoryIndex + 1) % memories.length;
+      populateModal(activeMemoryIndex);
+      speakStory();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (document.getElementById('story-modal').classList.contains('hidden')) return;
+      if (e.key === 'Escape') closeStoryModal();
+      if (e.key === 'ArrowRight') document.getElementById('modal-next-btn').click();
+      if (e.key === 'ArrowLeft') document.getElementById('modal-prev-btn').click();
+    });
+
+    // Register service worker for offline Emergency Card reliability
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+      });
+    }
+
+    applyLanguage(currentLang);
+    loadData();
+  </script>
+</body>
+</html>

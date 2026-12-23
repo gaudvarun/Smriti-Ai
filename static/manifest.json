@@ -1,0 +1,40 @@
+{
+  "name": "Smriti AI — Memory Co-Pilot",
+  "short_name": "Smriti AI",
+  "description": "Gentle shirt-pocket memory companion, daily routine aid, and offline emergency identity card for elders.",
+  "start_url": "/emergency",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF7F2",
+  "theme_color": "#9A3412",
+  "categories": ["medical", "lifestyle", "utilities"],
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Emergency Card",
+      "short_name": "Emergency",
+      "url": "/emergency",
+      "description": "Offline identity and Help Me Get Home audio card"
+    },
+    {
+      "name": "Memory Album",
+      "short_name": "Album",
+      "url": "/",
+      "description": "Open the family memory companion album"
+    },
+    {
+      "name": "Pocket Co-Pilot",
+      "short_name": "Pocket",
+      "url": "/pocket",
+      "description": "Start 24/7 shirt-pocket listening mode"
+    }
+  ]
+}

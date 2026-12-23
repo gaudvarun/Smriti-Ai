@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smriti AI — Caregiver Verification Studio</title>
+  <meta name="description" content="Review AI-drafted family memories, manage daily routines, inspect sundowning patterns, verify zero-photo privacy logs, and configure Safe Zone." />
+  <meta name="theme-color" content="#9A3412" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root {
+      --canvas: #F6F4F0;
+      --surface: #FFFFFF;
+      --ink: #1A1817;
+      --muted: #5C5550;
+      --border: #E2DDD5;
+      --accent: #9A3412;
+      --amber: #B45309;
+      --sage: #2D5A3D;
+    }
+    html, body {
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+    }
+    .font-editorial { font-family: 'Fraunces', 'Noto Sans Devanagari', Georgia, serif; letter-spacing: -0.02em; }
+    .sheet { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+    .input-field {
+      width: 100%;
+      border: 1px solid #D5CEC4;
+      border-radius: 9px;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.9rem;
+      background: #FCFBF9;
+      color: var(--ink);
+    }
+    .input-field:focus { outline: none; border-color: var(--accent); background: #FFFFFF; }
+    .tab-btn {
+      padding: 0.65rem 1rem;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: all 150ms ease;
+    }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+    .btn-primary { background: var(--accent); color: #FFF; border-radius: 9px; padding: 0.58rem 1.05rem; font-weight: 600; font-size: 0.88rem; }
+    .btn-primary:hover { background: #7C2D12; }
+    .btn-sage { background: var(--sage); color: #FFF; border-radius: 9px; padding: 0.55rem 1rem; font-weight: 600; font-size: 0.86rem; }
+    .btn-sage:hover { background: #234730; }
+    .btn-ghost { border: 1px solid var(--border); background: #FFF; color: var(--ink); border-radius: 9px; padding: 0.5rem 0.9rem; font-weight: 500; font-size: 0.85rem; }
+    .btn-ghost:hover { background: #F4EFE8; }
+    #caregiver-map { height: 340px; width: 100%; border-radius: 12px; border: 1px solid var(--border); z-index: 1; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 60;
+      background: #1A1817; color: #FAF7F2; padding: 12px 18px; border-radius: 10px;
+      font-size: 0.88rem; box-shadow: 0 10px 24px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Studio Header -->
+  <header class="sticky top-0 z-30 bg-[#FFFFFF]/95 backdrop-blur-sm border-b border-[#E2DDD5]">
+    <div class="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a href="/" class="flex items-center gap-2">
+          <img src="/static/icon.svg" alt="Smriti AI" class="w-7 h-7 rounded-md" />
+          <span class="font-editorial text-xl font-medium">Smriti AI</span>
+        </a>
+        <span class="hidden sm:inline text-[#D5CEC4]">/</span>
+        <span class="hidden sm:inline text-sm font-medium text-[#5C5550]">Caregiver Verification Studio</span>
+      </div>
+
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+        <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full border {{ 'border-[#B8D4C2] bg-[#EEF5F0] text-[#2D5A3D]' if gemini_ready else 'border-[#E5D2B5] bg-[#FDF7EC] text-[#92400E]' }}">
+          <span class="w-2 h-2 rounded-full {{ 'bg-[#2D5A3D]' if gemini_ready else 'bg-[#B45309]' }}"></span>
+          {{ 'Gemini 2.5 Flash Live' if gemini_ready else 'Local Smart Fallback' }}
+        </span>
+        <a href="/report" class="btn-ghost inline-flex items-center gap-1.5" id="header-report-link">Print Doctor Report</a>
+        <a href="/family" class="btn-ghost hidden sm:inline-flex">Family Map</a>
+        <a href="/" class="btn-primary inline-flex items-center">Patient Album</a>
+      </div>
+    </div>
+
+    <!-- Section Tabs -->
+    <div class="max-w-7xl mx-auto px-5 sm:px-8 flex items-center gap-2 overflow-x-auto border-t border-[#F0ECE6]">
+      <button class="tab-btn active" data-tab="memories" id="tab-memories">Memories & Approval <span id="pending-badge" class="ml-1.5 px-1.5 py-0.5 text-[11px] rounded-full bg-[#FEF3EC] text-[#9A3412] tabular">0</span></button>
+      <button class="tab-btn" data-tab="tasks" id="tab-tasks">Daily Routines</button>
+      <button class="tab-btn" data-tab="patterns" id="tab-patterns">Sundowning & Patterns</button>
+      <button class="tab-btn" data-tab="timeline" id="tab-timeline">Timeline & Privacy Audit</button>
+      <button class="tab-btn" data-tab="safety" id="tab-safety">Safe Zone & Profile</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-5 sm:px-8 py-7 flex-1 space-y-6">
+    <!-- Top Summary Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+      <div class="sheet p-4">
+        <p class="text-[11px] uppercase tracking-wider text-[#5C5550] font-semibold">Pending Approval</p>
+        <p class="mt-1 text-2xl font-semibold tabular text-[#9A3412]" id="kpi-pending">—</p>
+        <p class="text-xs text-[#5C5550]">Human-in-the-loop gate</p>
+      </div>
+      <div class="sheet p-4">
+        <p class="text-[11px] uppercase tracking-wider text-[#5C5550] font-semibold">7-Day Adherence</p>
+        <p class="mt-1 text-2xl font-semibold tabular text-[#2D5A3D]" id="kpi-adherence">—</p>
+        <p class="text-xs text-[#5C5550]">Meds & daily routines</p>
+      </div>
+      <div class="sheet p-4">
+        <p class="text-[11px] uppercase tracking-wider text-[#5C5550] font-semibold">Peak Hour</p>
+        <p class="mt-1 text-2xl font-semibold tabular" id="kpi-peak">—</p>
+        <p class="text-xs text-[#5C5550]">Most frequent queries</p>
+      </div>
+      <div class="sheet p-4">
+        <p class="text-[11px] uppercase tracking-wider text-[#5C5550] font-semibold">Repeat Loops</p>
+        <p class="mt-1 text-2xl font-semibold tabular text-[#B45309]" id="kpi-repeats">—</p>
+        <p class="text-xs text-[#5C5550]">Same topic ≥3× / 15m</p>
+      </div>
+      <div class="sheet p-4 col-span-2 lg:col-span-1">
+        <p class="text-[11px] uppercase tracking-wider text-[#5C5550] font-semibold">Raw Photos Stored</p>
+        <p class="mt-1 text-2xl font-semibold tabular text-[#2D5A3D]" id="kpi-stored">0</p>
+        <p class="text-xs text-[#5C5550]" id="kpi-discarded-sub">All frames discarded</p>
+      </div>
+    </section>
+
+    <!-- TAB 1: MEMORIES & MANDATORY HUMAN-IN-THE-LOOP APPROVAL -->
+    <section id="panel-memories" class="tab-panel space-y-6">
+      <div class="sheet p-6">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-5">
+          <div>
+            <h1 class="font-editorial text-2xl font-medium">Upload & Draft a Family Memory</h1>
+            <p class="text-sm text-[#5C5550] mt-1">
+              Gemini 2.5 Flash extracts metadata and drafts calm Marathi, Hindi, and English stories. <strong>Nothing reaches the patient until you review and click Approve.</strong>
+            </p>
+          </div>
+          <span class="text-xs px-3 py-1 rounded-full bg-[#FEF3EC] text-[#9A3412] font-semibold shrink-0">Mandatory Review Gate</span>
+        </div>
+
+        <form id="upload-memory-form" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div class="md:col-span-4">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C5550] mb-1.5" for="memory-photo">Family Photo (JPG / PNG / WEBP)</label>
+            <input type="file" id="memory-photo" name="photo" accept="image/*" required class="input-field py-2" />
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C5550] mb-1.5" for="memory-context">Context Hint / Voice Note (Marathi, Hindi, or English)</label>
+            <div class="flex gap-2">
+              <input type="text" id="memory-context" name="context_note" placeholder="e.g., Diwali 1998 at Pune house with Sunita and Rohan" class="input-field" />
+              <button type="button" id="dictate-note-btn" class="btn-ghost shrink-0" title="Dictate hint via microphone">Mic</button>
+            </div>
+          </div>
+          <div class="md:col-span-2">
+            <button type="submit" id="draft-submit-btn" class="btn-primary w-full py-2.5">Generate Draft</button>
+          </div>
+        </form>
+        <p id="upload-status" class="mt-3 text-sm text-[#5C5550]"></p>
+      </div>
+
+      <!-- Pending Queue -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-editorial text-xl font-medium">Pending Review Queue</h2>
+          <span class="text-xs text-[#5C5550]">Hidden from patient album until approved</span>
+        </div>
+        <div id="pending-memories-list" class="space-y-4">
+          <div class="sheet p-6 text-sm text-[#5C5550]">Loading pending memories…</div>
+        </div>
+      </div>
+
+      <!-- Approved Memories -->
+      <div class="space-y-4 pt-2">
+        <h2 class="font-editorial text-xl font-medium">Approved & Visible in Patient Album</h2>
+        <div id="approved-memories-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="sheet p-6 text-sm text-[#5C5550]">Loading approved memories…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DAILY ROUTINES CRUD -->
+    <section id="panel-tasks" class="tab-panel hidden space-y-6">
+      <div class="sheet p-6">
+        <h2 class="font-editorial text-2xl font-medium mb-1">Daily Tasks & Routine Tracker</h2>
+        <p class="text-sm text-[#5C5550] mb-5">Leave Marathi/Hindi blank to auto-translate automatically on save. Pocket Mode speaks gentle reminders at each scheduled HH:MM.</p>
+
+        <form id="task-form" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+          <input type="hidden" id="task-edit-id" value="" />
+          <div class="md:col-span-3">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C5550] mb-1" for="task-title-en">Task (English)</label>
+            <input type="text" id="task-title-en" class="input-field" placeholder="e.g., Afternoon Blood Pressure Tablet" required />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C5550] mb-1" for="task-time">Time (HH:MM)</label>
+            <input type="time" id="task-time" class="input-field tabular" required />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C5550] mb-1" for="task-category">Category</label>
+            <select id="task-category" class="input-field">
+              <option value="medicine">Medicine</option>
+              <option value="meal">Meal</option>
+              <option value="hydration">Hydration</option>
+              <option value="walk">Walk</option>
+              <option value="appointment">Appointment</option>
+              <option value="routine">Routine</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C5550] mb-1" for="task-title-mr">Marathi (Optional)</label>
+            <input type="text" id="task-title-mr" class="input-field" placeholder="Auto-translated" />
+          </div>
+          <div class="md:col-span-3 flex gap-2">
+            <div class="flex-1">
+              <label class="block text-xs font-semibold uppercase tracking-wider text-[#5C5550] mb-1" for="task-title-hi">Hindi (Optional)</label>
+              <input type="text" id="task-title-hi" class="input-field" placeholder="Auto-translated" />
+            </div>
+            <button type="submit" id="task-save-btn" class="btn-primary self-end shrink-0">Add</button>
+          </div>
+          <div class="md:col-span-10">
+            <input type="text" id="task-notes" class="input-field" placeholder="Optional gentle caregiver note (e.g., take with warm water)" />
+          </div>
+          <div class="md:col-span-2">
+            <button type="button" id="task-cancel-edit" class="btn-ghost w-full hidden">Cancel Edit</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="sheet overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-[#F9F7F3] border-b border-[#E2DDD5] text-xs uppercase tracking-wider text-[#5C5550]">
+              <tr>
+                <th class="py-3 px-4">Time</th>
+                <th class="py-3 px-4">Task & Translations</th>
+                <th class="py-3 px-4">Category</th>
+                <th class="py-3 px-4">Today</th>
+                <th class="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tasks-table-body" class="divide-y divide-[#EFECE6]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: REPEAT-QUESTION & SUNDOWNING HEATMAP -->
+    <section id="panel-patterns" class="tab-panel hidden space-y-6">
+      <div class="sheet p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="font-editorial text-2xl font-medium">Repeat-Question & Sundowning Heatmap (Last 7 Days)</h2>
+            <p class="text-sm text-[#5C5550] mt-1">
+              Shaded band marks the clinical <strong>sundowning window (16:00–20:00)</strong>. Terracotta bars indicate distress or disorientation queries.
+            </p>
+          </div>
+          <div class="flex items-center gap-4 text-xs text-[#5C5550]">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-[#6E6761]"></span>General</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-[#9A3412]"></span>Distress / Agitation</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-[#FBF2E4] border border-[#E7C998]"></span>Sundowning 4–8 PM</span>
+          </div>
+        </div>
+
+        <div id="sundowning-svg-container" class="w-full overflow-x-auto pb-2">
+          <!-- Crisp SVG bar chart rendered dynamically -->
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6 pt-5 border-t border-[#EFECE6]">
+          <div>
+            <p class="text-xs uppercase tracking-wider text-[#5C5550] font-semibold">Sundowning Queries (4–8 PM)</p>
+            <p class="text-2xl font-semibold tabular mt-1 text-[#B45309]" id="pat-sundowning">—</p>
+            <p class="text-xs text-[#5C5550] mt-0.5">Out of <span id="pat-total-q">0</span> total queries</p>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-wider text-[#5C5550] font-semibold">Top Repeated Topics</p>
+            <ul id="pat-topics-list" class="mt-2 space-y-1 text-sm text-[#1A1817]"></ul>
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-wider text-[#5C5550] font-semibold">People Interacted With</p>
+            <div id="pat-people-list" class="mt-2 flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Alerts -->
+      <div class="sheet p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-editorial text-xl font-medium">Clinical & Safety Alerts</h3>
+          <a href="/report" class="text-sm font-medium text-[#9A3412] hover:underline">Open Printable A4 Doctor Summary →</a>
+        </div>
+        <div id="alerts-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: TIMELINE & LIVE PRIVACY AUDIT TRAIL -->
+    <section id="panel-timeline" class="tab-panel hidden space-y-6">
+      <!-- Live Privacy Audit Trail -->
+      <div class="sheet p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-editorial text-2xl font-medium">Doctor-Ready Live Privacy Audit Trail</h2>
+            <p class="text-sm text-[#5C5550] mt-1">
+              Every shirt-pocket camera frame is analyzed strictly in RAM and discarded immediately. <strong>Zero raw bystander photos are ever written to disk.</strong>
+            </p>
+          </div>
+          <div class="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#EEF5F0] border border-[#B8D4C2] text-[#2D5A3D] text-xs font-semibold shrink-0">
+            <span>Verified: 0 Raw Images on Disk</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-[#F9F7F3] border-b border-[#E2DDD5] text-xs uppercase tracking-wider text-[#5C5550]">
+              <tr>
+                <th class="py-2.5 px-3">Timestamp</th>
+                <th class="py-2.5 px-3">Mode</th>
+                <th class="py-2.5 px-3">Environment</th>
+                <th class="py-2.5 px-3">RAM Frame Bytes</th>
+                <th class="py-2.5 px-3">Raw Frame Discarded</th>
+              </tr>
+            </thead>
+            <tbody id="privacy-audit-body" class="divide-y divide-[#EFECE6] tabular"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Daily Summaries + Ambient Timeline -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 sheet p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-editorial text-xl font-medium">Daily Digests</h3>
+            <button type="button" id="gen-digest-btn" class="btn-ghost text-xs">Refresh Today’s Digest</button>
+          </div>
+          <div id="daily-summaries-list" class="space-y-3"></div>
+        </div>
+        <div class="lg:col-span-7 sheet p-6">
+          <h3 class="font-editorial text-xl font-medium mb-4">24/7 Ambient Activity Timeline</h3>
+          <div id="ambient-timeline-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SAFE ZONE MINI-MAP & PATIENT PROFILE -->
+    <section id="panel-safety" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 sheet p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-editorial text-2xl font-medium">Live Location & Safe Zone Geofence</h2>
+              <p class="text-sm text-[#5C5550]">Click anywhere on the map to reposition the Home Safe Zone center.</p>
+            </div>
+            <a href="/family" class="btn-ghost text-xs">Open Full Family Map →</a>
+          </div>
+          <div id="caregiver-map"></div>
+          <div class="grid grid-cols-3 gap-3 text-sm pt-1">
+            <div>
+              <label class="block text-[11px] uppercase tracking-wider text-[#5C5550] font-semibold mb-1" for="prof-lat">Home Latitude</label>
+              <input type="number" step="0.000001" id="prof-lat" class="input-field tabular" />
+            </div>
+            <div>
+              <label class="block text-[11px] uppercase tracking-wider text-[#5C5550] font-semibold mb-1" for="prof-lng">Home Longitude</label>
+              <input type="number" step="0.000001" id="prof-lng" class="input-field tabular" />
+            </div>
+            <div>
+              <label class="block text-[11px] uppercase tracking-wider text-[#5C5550] font-semibold mb-1" for="prof-radius">Safe Radius (m)</label>
+              <input type="number" min="50" max="10000" step="25" id="prof-radius" class="input-field tabular" />
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 sheet p-6">
+          <h2 class="font-editorial text-2xl font-medium mb-1">Patient & Emergency Card Profile</h2>
+          <p class="text-sm text-[#5C5550] mb-4">Synced directly to the offline Emergency Card and Doctor Report.</p>
+          <form id="profile-form" class="space-y-3">
+            <div class="grid grid-cols-3 gap-3">
+              <div class="col-span-2">
+                <label class="block text-xs font-semibold text-[#5C5550] mb-1">Patient Name</label>
+                <input type="text" id="prof-name" class="input-field" required />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#5C5550] mb-1">Age</label>
+                <input type="number" id="prof-age" class="input-field tabular" required />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-[#5C5550] mb-1">Preferred Language</label>
+                <select id="prof-lang" class="input-field">
+                  <option value="mr">Marathi (मराठी)</option>
+                  <option value="hi">Hindi (हिंदी)</option>
+                  <option value="en">English</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#5C5550] mb-1">Blood Group</label>
+                <input type="text" id="prof-blood" class="input-field" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[#5C5550] mb-1">Home Address</label>
+              <input type="text" id="prof-address" class="input-field" required />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-[#5C5550] mb-1">Caregiver Name</label>
+                <input type="text" id="prof-cg-name" class="input-field" required />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#5C5550] mb-1">Caregiver Phone</label>
+                <input type="tel" id="prof-cg-phone" class="input-field tabular" required />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-[#5C5550] mb-1">Doctor Name</label>
+                <input type="text" id="prof-doc-name" class="input-field" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#5C5550] mb-1">Doctor Phone</label>
+                <input type="tel" id="prof-doc-phone" class="input-field tabular" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[#5C5550] mb-1">Allergies</label>
+              <input type="text" id="prof-allergies" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-[#5C5550] mb-1">Medical / Calming Notes</label>
+              <textarea id="prof-notes" rows="2" class="input-field"></textarea>
+            </div>
+            <button type="submit" class="btn-primary w-full py-2.5" id="save-profile-btn">Save Safe Zone & Profile</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    let allMemories = [];
+    let allTasks = [];
+    let cgMap = null;
+    let homeMarker = null;
+    let zoneCircle = null;
+    let liveMarker = null;
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        btn.classList.add('active');
+        document.getElementById(`panel-${btn.dataset.tab}`).classList.remove('hidden');
+        if (btn.dataset.tab === 'safety') {
+          setTimeout(() => { initOrRefreshMap(); }, 80);
+        }
+        if (btn.dataset.tab === 'patterns') loadPatterns();
+        if (btn.dataset.tab === 'timeline') loadTimelineAndAudit();
+      });
+    });
+
+    // Voice dictation for memory hint
+    document.getElementById('dictate-note-btn').addEventListener('click', () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return showToast('Speech recognition is not supported in this browser.');
+      const rec = new SR();
+      rec.lang = 'mr-IN';
+      rec.interimResults = false;
+      rec.onstart = () => showToast('Listening for context note…');
+      rec.onresult = (e) => {
+        const txt = e.results[0][0].transcript;
+        const inp = document.getElementById('memory-context');
+        inp.value = (inp.value ? inp.value + ' ' : '') + txt;
+      };
+      rec.onerror = () => showToast('Could not capture voice note.');
+      rec.start();
+    });
+
+    // Upload & Draft Memory
+    document.getElementById('upload-memory-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById('memory-photo');
+      if (!fileInput.files.length) return;
+      const btn = document.getElementById('draft-submit-btn');
+      const status = document.getElementById('upload-status');
+      btn.disabled = true;
+      btn.textContent = 'Drafting…';
+      status.textContent = 'Analyzing photo and drafting Marathi, Hindi, and English stories (stays pending until approved)…';
+      try {
+        const fd = new FormData();
+        fd.append('photo', fileInput.files[0]);
+        fd.append('context_note', document.getElementById('memory-context').value.trim());
+        const res = await fetch('/api/memories/draft', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+        e.target.reset();
+        status.textContent = `Draft created as PENDING (${data.generated_by}). Please review and click Approve below.`;
+        showToast('Memory draft queued for approval.');
+        await loadMemories();
+      } catch (err) {
+        status.textContent = err.message;
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Generate Draft';
+      }
+    });
+
+    async function loadMemories() {
+      const res = await fetch('/api/memories?status=all');
+      const data = await res.json();
+      allMemories = data.memories || [];
+      const pending = allMemories.filter(m => m.status === 'pending');
+      const approved = allMemories.filter(m => m.status === 'approved');
+
+      document.getElementById('kpi-pending').textContent = pending.length;
+      document.getElementById('pending-badge').textContent = pending.length;
+
+      const pList = document.getElementById('pending-memories-list');
+      if (!pending.length) {
+        pList.innerHTML = `<div class="sheet p-6 text-sm text-[#5C5550]">All uploaded memories have been reviewed. Nothing is waiting in the approval queue.</div>`;
+      } else {
+        pList.innerHTML = pending.map(m => `
+          <article class="sheet p-5 grid grid-cols-1 lg:grid-cols-12 gap-5" id="pending-card-${m.id}">
+            <div class="lg:col-span-3 space-y-2">
+              <img src="${esc(m.image_path)}" alt="${esc(m.title)}" class="w-full aspect-[4/3] object-cover rounded-xl border border-[#E2DDD5]" />
+              <div class="flex items-center justify-between text-xs text-[#5C5550]">
+                <span class="px-2 py-0.5 rounded bg-[#FEF3EC] text-[#9A3412] font-semibold">PENDING</span>
+                <label class="flex items-center gap-1">Comfort:
+                  <select id="pm-rating-${m.id}" class="border border-[#D5CEC4] rounded px-1 py-0.5 bg-white">
+                    ${[1,2,3,4,5].map(n => `<option value="${n}" ${m.comfort_rating === n ? 'selected' : ''}>${n}/5</option>`).join('')}
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="lg:col-span-9 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label class="text-[11px] font-semibold text-[#5C5550] uppercase">Title (EN)</label>
+                  <input id="pm-title-${m.id}" value="${esc(m.title)}" class="input-field mt-0.5" />
+                </div>
+                <div>
+                  <label class="text-[11px] font-semibold text-[#5C5550] uppercase">People</label>
+                  <input id="pm-people-${m.id}" value="${esc(m.people)}" class="input-field mt-0.5" />
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-[11px] font-semibold text-[#5C5550] uppercase">Location</label>
+                    <input id="pm-location-${m.id}" value="${esc(m.location)}" class="input-field mt-0.5" />
+                  </div>
+                  <div>
+                    <label class="text-[11px] font-semibold text-[#5C5550] uppercase">Year</label>
+                    <input id="pm-year-${m.id}" value="${esc(m.year_approx)}" class="input-field mt-0.5" />
+                  </div>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label class="text-[11px] font-semibold text-[#5C5550] uppercase">English Story</label>
+                  <textarea id="pm-en-${m.id}" rows="3" class="input-field mt-0.5 text-xs">${esc(m.story_en)}</textarea>
+                </div>
+                <div>
+                  <label class="text-[11px] font-semibold text-[#5C5550] uppercase">Marathi Story (मराठी)</label>
+                  <textarea id="pm-mr-${m.id}" rows="3" class="input-field mt-0.5 text-xs">${esc(m.story_mr)}</textarea>
+                </div>
+                <div>
+                  <label class="text-[11px] font-semibold text-[#5C5550] uppercase">Hindi Story (हिंदी)</label>
+                  <textarea id="pm-hi-${m.id}" rows="3" class="input-field mt-0.5 text-xs">${esc(m.story_hi)}</textarea>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                <button type="button" onclick="deleteMemory(${m.id})" class="btn-ghost text-[#9A3412] border-[#E8C5B8] hover:bg-[#FEF3EC]">Discard</button>
+                <button type="button" onclick="approveMemory(${m.id})" class="btn-sage" id="approve-btn-${m.id}">✓ Approve & Publish to Patient Album</button>
+              </div>
+            </div>
+          </article>
+        `).join('');
+      }
+
+      const aList = document.getElementById('approved-memories-list');
+      if (!approved.length) {
+        aList.innerHTML = `<div class="sheet p-6 text-sm text-[#5C5550] col-span-full">No approved memories yet.</div>`;
+      } else {
+        aList.innerHTML = approved.map(m => `
+          <article class="sheet overflow-hidden flex flex-col">
+            <img src="${esc(m.image_path)}" alt="${esc(m.title)}" class="w-full h-44 object-cover border-b border-[#E2DDD5]" />
+            <div class="p-4 flex flex-col flex-1 justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between text-[11px] font-semibold text-[#2D5A3D] uppercase">
+                  <span>Approved · ${esc(m.year_approx || 'Archive')}</span>
+                  <span>Comfort ${m.comfort_rating}/5</span>
+                </div>
+                <h3 class="mt-1 font-editorial text-lg font-medium leading-snug">${esc(m.title)}</h3>
+                <p class="mt-1 text-xs text-[#5C5550] line-clamp-2">${esc(m.story_en)}</p>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-[#F0ECE6] text-xs">
+                <span class="text-[#5C5550] truncate pr-2">${esc(m.people)}</span>
+                <button type="button" onclick="deleteMemory(${m.id})" class="text-[#9A3412] hover:underline shrink-0">Delete</button>
+              </div>
+            </div>
+          </article>
+        `).join('');
+      }
+    }
+
+    async function approveMemory(id) {
+      const payload = {
+        title: document.getElementById(`pm-title-${id}`).value.trim(),
+        people: document.getElementById(`pm-people-${id}`).value.trim(),
+        location: document.getElementById(`pm-location-${id}`).value.trim(),
+        year_approx: document.getElementById(`pm-year-${id}`).value.trim(),
+        story_en: document.getElementById(`pm-en-${id}`).value.trim(),
+        story_mr: document.getElementById(`pm-mr-${id}`).value.trim(),
+        story_hi: document.getElementById(`pm-hi-${id}`).value.trim(),
+        comfort_rating: parseInt(document.getElementById(`pm-rating-${id}`).value, 10) || 4
+      };
+      const res = await fetch(`/api/memories/${id}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        showToast('Memory approved and published to Patient Album.');
+        await loadMemories();
+      }
+    }
+
+    async function deleteMemory(id) {
+      if (!confirm('Remove this memory permanently?')) return;
+      const res = await fetch(`/api/memories/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        showToast('Memory removed.');
+        await loadMemories();
+      }
+    }
+
+    // Tasks CRUD
+    async function loadTasks() {
+      const res = await fetch('/api/tasks');
+      const data = await res.json();
+      allTasks = data.tasks || [];
+      const tbody = document.getElementById('tasks-table-body');
+      if (!allTasks.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-6 px-4 text-center text-[#5C5550]">No daily routines configured yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = allTasks.map(t => `
+        <tr class="hover:bg-[#FAF8F4]">
+          <td class="py-3 px-4 font-semibold tabular text-[#9A3412] whitespace-nowrap">${esc(t.scheduled_time)}</td>
+          <td class="py-3 px-4">
+            <div class="font-medium text-[#1A1817]">${esc(t.title_en)}</div>
+            <div class="text-xs text-[#5C5550] mt-0.5">${esc(t.title_mr)} · ${esc(t.title_hi)}</div>
+            ${t.notes ? `<div class="text-[11px] text-[#7D746D] mt-0.5">${esc(t.notes)}</div>` : ''}
+          </td>
+          <td class="py-3 px-4 capitalize text-[#5C5550]">${esc(t.category)}</td>
+          <td class="py-3 px-4">
+            <button type="button" onclick="toggleTask(${t.id}, ${t.completed ? 0 : 1})" class="px-3 py-1 rounded-full text-xs font-semibold ${t.completed ? 'bg-[#EEF5F0] text-[#2D5A3D] border border-[#B8D4C2]' : 'bg-[#F5F2EC] text-[#5C5550] border border-[#D5CEC4]'}">
+              ${t.completed ? '✓ Done' : 'Pending'}
+            </button>
+          </td>
+          <td class="py-3 px-4 text-right whitespace-nowrap space-x-2">
+            <button type="button" onclick="startEditTask(${t.id})" class="text-xs font-medium text-[#1A1817] hover:underline">Edit</button>
+            <button type="button" onclick="deleteTask(${t.id})" class="text-xs font-medium text-[#9A3412] hover:underline">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function startEditTask(id) {
+      const t = allTasks.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById('task-edit-id').value = t.id;
+      document.getElementById('task-title-en').value = t.title_en;
+      document.getElementById('task-time').value = t.scheduled_time;
+      document.getElementById('task-category').value = t.category;
+      document.getElementById('task-title-mr').value = t.title_mr;
+      document.getElementById('task-title-hi').value = t.title_hi;
+      document.getElementById('task-notes').value = t.notes || '';
+      document.getElementById('task-save-btn').textContent = 'Save';
+      document.getElementById('task-cancel-edit').classList.remove('hidden');
+      document.getElementById('task-title-en').focus();
+    }
+
+    function resetTaskForm() {
+      document.getElementById('task-form').reset();
+      document.getElementById('task-edit-id').value = '';
+      document.getElementById('task-save-btn').textContent = 'Add';
+      document.getElementById('task-cancel-edit').classList.add('hidden');
+    }
+    document.getElementById('task-cancel-edit').addEventListener('click', resetTaskForm);
+
+    document.getElementById('task-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('task-edit-id').value;
+      const payload = {
+        title_en: document.getElementById('task-title-en').value.trim(),
+        scheduled_time: document.getElementById('task-time').value,
+        category: document.getElementById('task-category').value,
+        title_mr: document.getElementById('task-title-mr').value.trim(),
+        title_hi: document.getElementById('task-title-hi').value.trim(),
+        notes: document.getElementById('task-notes').value.trim(),
+      };
+      const url = editId ? `/api/tasks/${editId}` : '/api/tasks';
+      const method = editId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        resetTaskForm();
+        showToast(editId ? 'Routine updated.' : 'Routine added with Marathi & Hindi labels.');
+        await loadTasks();
+        await loadPatterns();
+      } else {
+        const d = await res.json();
+        showToast(d.error || 'Could not save routine.');
+      }
+    });
+
+    async function toggleTask(id, completed) {
+      await fetch(`/api/tasks/${id}/toggle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ completed })
+      });
+      await loadTasks();
+      await loadPatterns();
+    }
+
+    async function deleteTask(id) {
+      if (!confirm('Delete this daily routine?')) return;
+      await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+      showToast('Routine deleted.');
+      await loadTasks();
+    }
+
+    // Analytics & Hourly SVG Sundowning Bar Chart
+    async function loadPatterns() {
+      const [patRes, alertRes] = await Promise.all([
+        fetch('/api/analytics/patterns?days=7'),
+        fetch('/api/alerts')
+      ]);
+      const data = await patRes.json();
+      const alertData = await alertRes.json();
+
+      document.getElementById('kpi-adherence').textContent = `${data.adherence_pct}%`;
+      document.getElementById('kpi-peak').textContent = data.peak_hour;
+      document.getElementById('kpi-repeats').textContent = data.repeat_loop_count;
+      document.getElementById('kpi-stored').textContent = data.raw_photos_stored_on_disk;
+      document.getElementById('kpi-discarded-sub').textContent = `${data.frames_discarded}/${data.ambient_total} frames discarded`;
+
+      document.getElementById('pat-sundowning').textContent = data.sundowning_count;
+      document.getElementById('pat-total-q').textContent = data.total_questions;
+
+      renderSundowningChart(data.hourly || []);
+
+      const topicsEl = document.getElementById('pat-topics-list');
+      topicsEl.innerHTML = (data.top_topics || []).length
+        ? data.top_topics.map(t => `<li class="flex justify-between"><span>${esc(t.topic.replace(/_/g,' '))}</span><span class="font-semibold tabular">${t.count}×</span></li>`).join('')
+        : '<li class="text-[#5C5550]">No queries yet.</li>';
+
+      const peopleEl = document.getElementById('pat-people-list');
+      peopleEl.innerHTML = (data.people_interacted || []).length
+        ? data.people_interacted.map(p => `<span class="px-2.5 py-1 rounded-full bg-[#F5F2EC] border border-[#E2DDD5] text-xs font-medium">${esc(p)}</span>`).join('')
+        : '<span class="text-xs text-[#5C5550]">None logged yet.</span>';
+
+      const alertsEl = document.getElementById('alerts-list');
+      const alerts = alertData.alerts || [];
+      alertsEl.innerHTML = alerts.length ? alerts.map(a => `
+        <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border ${a.severity === 'urgent' ? 'border-[#E8C5B8] bg-[#FEF3EC]' : 'border-[#EBD9BE] bg-[#FDF8EF]'} ${a.acknowledged ? 'opacity-60' : ''}">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider ${a.severity === 'urgent' ? 'text-[#9A3412]' : 'text-[#92400E]'}">${esc(a.alert_type.replace('_',' '))}</span>
+            <p class="text-sm text-[#1A1817] mt-0.5">${esc(a.message)}</p>
+            <p class="text-[11px] text-[#5C5550] tabular mt-0.5">${esc(a.created_at.replace('T',' '))}</p>
+          </div>
+          ${a.acknowledged ? '<span class="text-xs text-[#2D5A3D] font-medium">Acknowledged</span>' : `<button type="button" onclick="ackAlert(${a.id})" class="btn-ghost text-xs">Acknowledge</button>`}
+        </div>
+      `).join('') : '<p class="text-sm text-[#5C5550]">No alerts triggered.</p>';
+    }
+
+    function renderSundowningChart(hourly) {
+      const W = 900, H = 260;
+      const padL = 38, padR = 16, padT = 26, padB = 40;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const maxVal = Math.max(4, ...hourly.map(h => h.total));
+      const barW = plotW / 24;
+
+      // Sundowning 16:00–20:00 highlight (hours 16..20 inclusive -> 5 columns)
+      const sunX = padL + 16 * barW;
+      const sunW = 5 * barW;
+
+      let gridLines = '';
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + plotH - (i / 4) * plotH;
+        const val = Math.round((i / 4) * maxVal);
+        gridLines += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#EAE5DC" stroke-width="1" />`;
+        gridLines += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#7D746D">${val}</text>`;
+      }
+
+      let bars = '';
+      hourly.forEach((h, i) => {
+        const x = padL + i * barW + 4;
+        const w = Math.max(8, barW - 8);
+        const normalCount = Math.max(0, h.total - h.distress);
+        const normalH = (normalCount / maxVal) * plotH;
+        const distressH = (h.distress / maxVal) * plotH;
+        const yNormal = padT + plotH - normalH;
+        const yDistress = yNormal - distressH;
+
+        if (normalH > 0) {
+          bars += `<rect x="${x}" y="${yNormal}" width="${w}" height="${normalH}" rx="3" fill="${h.is_sundowning ? '#B45309' : '#6E6761'}">
+            <title>${h.label} — ${h.total} queries (${h.distress} distress, ${h.repeat_loops} repeat loops)</title>
+          </rect>`;
+        }
+        if (distressH > 0) {
+          bars += `<rect x="${x}" y="${yDistress}" width="${w}" height="${distressH}" rx="3" fill="#9A3412">
+            <title>${h.label} — ${h.distress} distress queries</title>
+          </rect>`;
+        }
+        if (h.repeat_loops > 0) {
+          bars += `<circle cx="${x + w / 2}" cy="${Math.min(yDistress, yNormal) - 7}" r="3.5" fill="#9A3412" />`;
+        }
+        if (i % 2 === 0 || h.is_sundowning) {
+          bars += `<text x="${x + w / 2}" y="${H - 18}" text-anchor="middle" font-size="10" fill="${h.is_sundowning ? '#9A3412' : '#6E6761'}" font-weight="${h.is_sundowning ? '600' : '400'}">${String(i).padStart(2,'0')}</text>`;
+        }
+      });
+
+      const svg = `
+        <svg viewBox="0 0 ${W} ${H}" class="w-full min-w-[680px] h-auto" role="img" aria-label="Hourly repeat-question and sundowning bar chart">
+          <rect x="${sunX}" y="${padT}" width="${sunW}" height="${plotH}" fill="#FBF2E4" stroke="#E7C998" stroke-dasharray="3,3" rx="4" />
+          <text x="${sunX + sunW / 2}" y="${padT - 8}" text-anchor="middle" font-size="10" font-weight="600" fill="#92400E">Sundowning Window (16:00–20:00)</text>
+          ${gridLines}
+          ${bars}
+          <text x="${padL + plotW / 2}" y="${H - 2}" text-anchor="middle" font-size="10" fill="#5C5550">Hour of Day (24h Clock)</text>
+        </svg>
+      `;
+      document.getElementById('sundowning-svg-container').innerHTML = svg;
+    }
+
+    async function ackAlert(id) {
+      await fetch(`/api/alerts/${id}/ack`, { method: 'POST' });
+      await loadPatterns();
+    }
+
+    // Timeline & Live Privacy Audit Trail
+    async function loadTimelineAndAudit() {
+      const [tlRes, auRes] = await Promise.all([
+        fetch('/api/timeline'),
+        fetch('/api/privacy/audit')
+      ]);
+      const tl = await tlRes.json();
+      const au = await auRes.json();
+
+      document.getElementById('privacy-audit-body').innerHTML = (au.recent_audit_entries || []).map(r => `
+        <tr>
+          <td class="py-2.5 px-3 text-xs">${esc(r.timestamp.replace('T',' '))}</td>
+          <td class="py-2.5 px-3 text-xs uppercase">${esc(r.mode)}</td>
+          <td class="py-2.5 px-3 text-xs">${esc(r.location_hint || '—')}</td>
+          <td class="py-2.5 px-3 text-xs">${Number(r.frame_bytes_seen || 0).toLocaleString()} B</td>
+          <td class="py-2.5 px-3 text-xs"><span class="px-2 py-0.5 rounded-full bg-[#EEF5F0] text-[#2D5A3D] font-semibold">raw_frame_discarded = ${r.raw_frame_discarded}</span></td>
+        </tr>
+      `).join('');
+
+      document.getElementById('daily-summaries-list').innerHTML = (tl.daily_summaries || []).map(s => `
+        <div class="p-3.5 rounded-xl bg-[#FAF8F4] border border-[#EAE5DC]">
+          <div class="flex justify-between text-xs font-semibold text-[#9A3412] tabular">
+            <span>${esc(s.summary_date)}</span>
+            <span class="text-[#5C5550]">${esc(s.people_met)}</span>
+          </div>
+          <p class="mt-1.5 text-sm text-[#1A1817] leading-relaxed">${esc(s.summary_text)}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('ambient-timeline-list').innerHTML = (tl.ambient_logs || []).map(a => `
+        <div class="flex gap-3 p-3 rounded-xl border border-[#EFECE6]">
+          <div class="text-xs font-semibold text-[#9A3412] tabular w-16 shrink-0 pt-0.5">${esc(a.timestamp.slice(11,16))}</div>
+          <div class="flex-1">
+            <p class="text-sm text-[#1A1817]">${esc(a.summary)}</p>
+            <div class="mt-1 flex flex-wrap gap-2 text-[11px] text-[#5C5550]">
+              ${a.people_detected ? `<span>People: <strong>${esc(a.people_detected)}</strong></span>` : ''}
+              ${a.location_hint ? `<span>Place: ${esc(a.location_hint)}</span>` : ''}
+              <span class="text-[#2D5A3D]">• frame discarded</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('gen-digest-btn').addEventListener('click', async () => {
+      const res = await fetch('/api/summaries/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (res.ok) {
+        showToast('Today’s digest updated from ambient timeline.');
+        await loadTimelineAndAudit();
+      }
+    });
+
+    // Safe Zone Profile & Mini-Map
+    async function loadProfile() {
+      const res = await fetch('/api/profile');
+      const p = await res.json();
+      document.getElementById('prof-name').value = p.patient_name;
+      document.getElementById('prof-age').value = p.age;
+      document.getElementById('prof-lang').value = p.preferred_language;
+      document.getElementById('prof-blood').value = p.blood_group;
+      document.getElementById('prof-address').value = p.home_address;
+      document.getElementById('prof-cg-name').value = p.caregiver_name;
+      document.getElementById('prof-cg-phone').value = p.caregiver_phone;
+      document.getElementById('prof-doc-name').value = p.doctor_name;
+      document.getElementById('prof-doc-phone').value = p.doctor_phone;
+      document.getElementById('prof-allergies').value = p.allergies;
+      document.getElementById('prof-notes').value = p.medical_notes;
+      document.getElementById('prof-lat').value = p.home_lat;
+      document.getElementById('prof-lng').value = p.home_lng;
+      document.getElementById('prof-radius').value = p.safe_radius_m;
+    }
+
+    async function initOrRefreshMap() {
+      const res = await fetch('/api/location/latest');
+      const loc = await res.json();
+      const home = [loc.home.lat, loc.home.lng];
+      if (!cgMap) {
+        cgMap = L.map('caregiver-map').setView(home, 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(cgMap);
+
+        homeMarker = L.marker(home).addTo(cgMap).bindPopup('Home Safe Zone Center');
+        zoneCircle = L.circle(home, {
+          radius: loc.home.safe_radius_m,
+          color: '#2D5A3D', fillColor: '#2D5A3D', fillOpacity: 0.12, weight: 2
+        }).addTo(cgMap);
+
+        cgMap.on('click', (e) => {
+          document.getElementById('prof-lat').value = e.latlng.lat.toFixed(6);
+          document.getElementById('prof-lng').value = e.latlng.lng.toFixed(6);
+          homeMarker.setLatLng(e.latlng);
+          zoneCircle.setLatLng(e.latlng);
+        });
+      } else {
+        cgMap.invalidateSize();
+        homeMarker.setLatLng(home);
+        zoneCircle.setLatLng(home).setRadius(loc.home.safe_radius_m);
+      }
+
+      if (loc.latest) {
+        const pt = [loc.latest.latitude, loc.latest.longitude];
+        if (!liveMarker) {
+          liveMarker = L.circleMarker(pt, {
+            radius: 8, color: '#FFFFFF', weight: 2,
+            fillColor: loc.latest.out_of_zone ? '#9A3412' : '#B45309', fillOpacity: 1
+          }).addTo(cgMap).bindPopup(`Latest Pin (${Math.round(loc.latest.distance_from_home_m)}m from home)`);
+        } else {
+          liveMarker.setLatLng(pt);
+        }
+      }
+    }
+
+    document.getElementById('prof-radius').addEventListener('input', (e) => {
+      if (zoneCircle) zoneCircle.setRadius(Number(e.target.value) || 300);
+    });
+
+    document.getElementById('profile-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        patient_name: document.getElementById('prof-name').value.trim(),
+        age: parseInt(document.getElementById('prof-age').value, 10),
+        preferred_language: document.getElementById('prof-lang').value,
+        blood_group: document.getElementById('prof-blood').value.trim(),
+        home_address: document.getElementById('prof-address').value.trim(),
+        caregiver_name: document.getElementById('prof-cg-name').value.trim(),
+        caregiver_phone: document.getElementById('prof-cg-phone').value.trim(),
+        doctor_name: document.getElementById('prof-doc-name').value.trim(),
+        doctor_phone: document.getElementById('prof-doc-phone').value.trim(),
+        allergies: document.getElementById('prof-allergies').value.trim(),
+        medical_notes: document.getElementById('prof-notes').value.trim(),
+        home_lat: parseFloat(document.getElementById('prof-lat').value),
+        home_lng: parseFloat(document.getElementById('prof-lng').value),
+        safe_radius_m: parseInt(document.getElementById('prof-radius').value, 10)
+      };
+      const res = await fetch('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        showToast('Safe Zone and patient profile saved.');
+        if (cgMap) initOrRefreshMap();
+      } else {
+        const d = await res.json();
+        showToast(d.error || 'Save failed.');
+      }
+    });
+
+    // Initial boot
+    Promise.all([loadMemories(), loadTasks(), loadPatterns(), loadTimelineAndAudit(), loadProfile()]);
+  </script>
+</body>
+</html>

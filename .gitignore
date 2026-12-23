@@ -1,0 +1,15 @@
+.env
+smriti.db
+smriti.db-journal
+smriti.db-wal
+smriti.db-shm
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+static/uploads/*
+!static/uploads/.gitkeep
+.DS_Store
+*.log

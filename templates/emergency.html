@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emergency Identity Card — {{ profile.patient_name }}</title>
+  <meta name="description" content="Zero-internet offline emergency identity card with caregiver call button and spoken Help Me Get Home audio." />
+  <meta name="theme-color" content="#9A3412" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <!-- Intentionally zero external CDN dependencies so this page renders 100% offline -->
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #FAF7F2;
+      color: #1A1817;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Devanagari", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 18px 16px 40px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+      color: #1A1817;
+      text-decoration: none;
+    }
+    .offline-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid #B8D4C2;
+      background: #EEF5F0;
+      color: #2D5A3D;
+    }
+    .offline-pill.is-offline {
+      border-color: #9A3412;
+      background: #FEF3EC;
+      color: #9A3412;
+    }
+    .card {
+      background: #FFFFFF;
+      border: 2px solid #1A1817;
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .card-banner {
+      background: #9A3412;
+      color: #FFFFFF;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .banner-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+    }
+    .blood-badge {
+      background: #FFFFFF;
+      color: #9A3412;
+      font-weight: 800;
+      font-size: 18px;
+      padding: 4px 12px;
+      border-radius: 10px;
+    }
+    .card-body { padding: 20px; }
+    .patient-name {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 32px;
+      line-height: 1.15;
+      color: #1A1817;
+    }
+    .patient-sub {
+      margin: 6px 0 0;
+      font-size: 15px;
+      color: #4A433E;
+      font-weight: 500;
+    }
+    .help-heading {
+      margin: 20px 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #9A3412;
+    }
+    .speak-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .speak-btn {
+      appearance: none;
+      border: 2px solid #1A1817;
+      background: #FAF7F2;
+      color: #1A1817;
+      border-radius: 12px;
+      padding: 14px 8px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 58px;
+    }
+    .speak-btn:active, .speak-btn:hover {
+      background: #1A1817;
+      color: #FFFFFF;
+    }
+    .speak-status {
+      margin: 8px 0 0;
+      font-size: 13px;
+      color: #5C5550;
+      min-height: 18px;
+    }
+    .call-btn {
+      display: block;
+      width: 100%;
+      margin-top: 16px;
+      padding: 18px 20px;
+      border-radius: 14px;
+      background: #9A3412;
+      color: #FFFFFF;
+      text-decoration: none;
+      text-align: center;
+      font-size: 20px;
+      font-weight: 700;
+      border: none;
+    }
+    .call-btn:active { background: #7C2D12; }
+    .call-secondary {
+      display: block;
+      width: 100%;
+      margin-top: 10px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: #FAF7F2;
+      color: #1A1817;
+      border: 1.5px solid #1A1817;
+      text-decoration: none;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .info-block {
+      margin-top: 18px;
+      border-top: 1.5px solid #E5DDD5;
+      padding-top: 14px;
+      display: grid;
+      gap: 12px;
+    }
+    .info-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #5C5550;
+      margin-bottom: 2px;
+    }
+    .info-value {
+      font-size: 17px;
+      font-weight: 600;
+      color: #1A1817;
+      line-height: 1.35;
+    }
+    .allergy-box {
+      background: #FEF3EC;
+      border: 1.5px solid #E5B9A4;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .footer-links {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #5C5550;
+    }
+    .footer-links a { color: #1A1817; font-weight: 600; }
+    @media (max-width: 440px) {
+      .speak-grid { grid-template-columns: 1fr; }
+      .patient-name { font-size: 27px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <a href="/" class="brand">
+        <img src="/static/icon.svg" alt="" width="28" height="28" style="border-radius:7px;" />
+        <span>Smriti AI</span>
+      </a>
+      <span id="conn-pill" class="offline-pill">Offline Ready</span>
+    </div>
+
+    <section class="card" aria-label="Emergency Identity Card">
+      <div class="card-banner">
+        <div class="banner-label">Emergency Help Card · Memory Support</div>
+        <div class="blood-badge" id="card-blood">{{ profile.blood_group }}</div>
+      </div>
+
+      <div class="card-body">
+        <h1 class="patient-name" id="card-name">{{ profile.patient_name }}</h1>
+        <p class="patient-sub" id="card-meta">{{ profile.age }} years · {{ profile.condition_stage }}</p>
+
+        <!-- Primary Tap-to-Speak Help Me Get Home -->
+        <div class="help-heading">Tap to Speak: “Help Me Get Home”</div>
+        <div class="speak-grid">
+          <button type="button" class="speak-btn" id="speak-mr-btn" onclick="speakHelp('mr')">
+            मराठीत बोला
+          </button>
+          <button type="button" class="speak-btn" id="speak-hi-btn" onclick="speakHelp('hi')">
+            हिंदी में बोलें
+          </button>
+          <button type="button" class="speak-btn" id="speak-en-btn" onclick="speakHelp('en')">
+            Speak English
+          </button>
+        </div>
+        <p class="speak-status" id="speak-status">Works even with zero internet connection.</p>
+
+        <!-- Giant Caregiver Call Button -->
+        <a id="call-caregiver-btn" href="tel:{{ profile.caregiver_phone }}" class="call-btn">
+          Call Caregiver: {{ profile.caregiver_name }}<br />
+          <span style="font-size:16px; font-weight:500;">{{ profile.caregiver_phone }}</span>
+        </a>
+
+        <a id="call-doctor-btn" href="tel:{{ profile.doctor_phone }}" class="call-secondary">
+          Call Doctor: {{ profile.doctor_name }} ({{ profile.doctor_phone }})
+        </a>
+
+        <div class="info-block">
+          <div>
+            <div class="info-label">Home Address</div>
+            <div class="info-value" id="card-address">{{ profile.home_address }}</div>
+          </div>
+
+          <div class="allergy-box">
+            <div class="info-label" style="color:#9A3412;">Allergies & Important Medical Note</div>
+            <div class="info-value" id="card-allergies" style="color:#7C2D12;">{{ profile.allergies }}</div>
+            <div style="font-size:14px; color:#4A433E; margin-top:4px;" id="card-notes">{{ profile.medical_notes }}</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-links">
+      <a href="/">← Memory Album</a>
+      <a href="/pocket">Shirt-Pocket Mode</a>
+      <a href="/family">Family Map</a>
+    </div>
+  </div>
+
+  <script>
+    const INITIAL_PROFILE = {{ profile | tojson }};
+    let activeProfile = INITIAL_PROFILE;
+
+    // Persist profile locally for zero-internet reliability
+    try {
+      const saved = localStorage.getItem('smriti_emergency_profile');
+      if (saved && !navigator.onLine) {
+        activeProfile = JSON.parse(saved);
+        renderProfile(activeProfile);
+      } else {
+        localStorage.setItem('smriti_emergency_profile', JSON.stringify(INITIAL_PROFILE));
+      }
+    } catch {}
+
+    function renderProfile(p) {
+      if (!p) return;
+      document.getElementById('card-name').textContent = p.patient_name;
+      document.getElementById('card-meta').textContent = `${p.age} years · ${p.condition_stage}`;
+      document.getElementById('card-blood').textContent = p.blood_group;
+      document.getElementById('card-address').textContent = p.home_address;
+      document.getElementById('card-allergies').textContent = p.allergies;
+      document.getElementById('card-notes').textContent = p.medical_notes || '';
+      const cg = document.getElementById('call-caregiver-btn');
+      cg.href = `tel:${p.caregiver_phone}`;
+      cg.innerHTML = `Call Caregiver: ${p.caregiver_name}<br /><span style="font-size:16px;font-weight:500;">${p.caregiver_phone}</span>`;
+      const doc = document.getElementById('call-doctor-btn');
+      doc.href = `tel:${p.doctor_phone}`;
+      doc.textContent = `Call Doctor: ${p.doctor_name} (${p.doctor_phone})`;
+    }
+
+    function updateConnBadge() {
+      const pill = document.getElementById('conn-pill');
+      if (navigator.onLine) {
+        pill.textContent = 'Saved for Offline Use';
+        pill.classList.remove('is-offline');
+      } else {
+        pill.textContent = 'Offline Mode Active';
+        pill.classList.add('is-offline');
+      }
+    }
+
+    window.addEventListener('online', updateConnBadge);
+    window.addEventListener('offline', updateConnBadge);
+    updateConnBadge();
+
+    // Silently refresh from server when online
+    if (navigator.onLine) {
+      fetch('/api/profile')
+        .then(r => r.ok ? r.json() : null)
+        .then(p => {
+          if (p) {
+            activeProfile = p;
+            renderProfile(p);
+            try { localStorage.setItem('smriti_emergency_profile', JSON.stringify(p)); } catch {}
+          }
+        })
+        .catch(() => {});
+    }
+
+    function speakHelp(lang) {
+      const p = activeProfile;
+      const messages = {
+        mr: `नमस्कार, माझे नाव ${p.patient_name} आहे. मला स्मरणशक्तीचा त्रास आहे आणि मला घरी जायला मदत हवी आहे. माझा पत्ता ${p.home_address} आहे. कृपया ${p.caregiver_name} यांना ${p.caregiver_phone} वर फोन करा.`,
+        hi: `नमस्ते, मेरा नाम ${p.patient_name} है। मुझे याददाश्त की समस्या है और मुझे घर पहुँचने में मदद चाहिए। मेरा पता ${p.home_address} है। कृपया ${p.caregiver_name} को ${p.caregiver_phone} पर फोन करें।`,
+        en: `Hello, my name is ${p.patient_name}. I have memory difficulties and need gentle help getting home. My home address is ${p.home_address}. Please call ${p.caregiver_name} at ${p.caregiver_phone}.`
+      };
+      const locales = { mr: 'mr-IN', hi: 'hi-IN', en: 'en-IN' };
+      const status = document.getElementById('speak-status');
+      const msg = messages[lang] || messages.en;
+      if (!('speechSynthesis' in window)) {
+        status.textContent = msg;
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(msg);
+      u.rate = 0.88;
+      u.lang = locales[lang] || 'en-IN';
+      const voices = window.speechSynthesis.getVoices();
+      const match = voices.find(v => v.lang.toLowerCase().startsWith(lang)) || voices.find(v => v.lang.toLowerCase().includes('in'));
+      if (match) u.voice = match;
+      u.onstart = () => { status.textContent = 'Speaking aloud — please show this card to someone nearby.'; };
+      u.onend = () => { status.textContent = 'Tap any button above to repeat the message.'; };
+      window.speechSynthesis.speak(u);
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

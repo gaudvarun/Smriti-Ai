@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clinical Memory Summary — {{ profile.patient_name }}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #EFEFEF;
+      color: #000000;
+      font-family: Georgia, "Times New Roman", serif;
+      line-height: 1.45;
+    }
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .toolbar {
+      background: #111111;
+      color: #FFFFFF;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .toolbar a, .toolbar button {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .toolbar .print-btn {
+      background: #FFFFFF;
+      color: #000000;
+      border: 1px solid #FFFFFF;
+      font-weight: 600;
+    }
+    .toolbar .back-btn {
+      color: #FFFFFF;
+      border: 1px solid #555555;
+      background: transparent;
+    }
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 18px auto;
+      background: #FFFFFF;
+      padding: 16mm 16mm 14mm;
+      border: 1px solid #CCCCCC;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+    }
+    .report-header {
+      border-bottom: 2px solid #000000;
+      padding-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+    }
+    h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+    h2 {
+      margin: 18px 0 8px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      border-bottom: 1px solid #000000;
+      padding-bottom: 3px;
+    }
+    .subtitle { margin: 2px 0 0; font-size: 12px; color: #333333; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 24px;
+      font-size: 12px;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: 1px solid #000000;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .kpi-box {
+      border: 1px solid #000000;
+      padding: 10px;
+      text-align: center;
+    }
+    .kpi-val { font-size: 22px; font-weight: 700; margin: 2px 0; font-variant-numeric: tabular-nums; }
+    .kpi-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: #222222; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      margin-top: 6px;
+    }
+    th, td {
+      border: 1px solid #999999;
+      padding: 5px 7px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #F2F2F2;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 9.5px;
+      letter-spacing: 0.05em;
+    }
+    .people-list { font-size: 11.5px; margin: 4px 0 0; }
+    .chart-box { border: 1px solid #999999; padding: 8px 10px 4px; margin-top: 6px; }
+    .notes-lines {
+      margin-top: 8px;
+      border-bottom: 1px dotted #555555;
+      height: 22px;
+    }
+    .footer {
+      margin-top: 16px;
+      padding-top: 6px;
+      border-top: 1px solid #999999;
+      font-size: 9.5px;
+      color: #333333;
+      display: flex;
+      justify-content: space-between;
+    }
+    .avoid-break { break-inside: avoid; page-break-inside: avoid; }
+    @page { size: A4; margin: 10mm; }
+    @media print {
+      html, body { background: #FFFFFF; }
+      .toolbar { display: none !important; }
+      .page {
+        width: auto;
+        min-height: auto;
+        margin: 0;
+        padding: 4mm;
+        border: none;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar sans">
+    <div>
+      <strong>Smriti AI — Printable A4 Clinical Summary</strong>
+      <span style="opacity:0.7; margin-left:8px;">{{ period_start }} – {{ period_end }}</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a href="/caregiver" class="back-btn">← Caregiver Studio</a>
+      <button type="button" onclick="window.print()" class="print-btn" id="print-report-btn">Print / Save as PDF</button>
+    </div>
+  </div>
+
+  <article class="page">
+    <div class="report-header">
+      <div>
+        <h1>7-Day Cognitive & Routine Observation Summary</h1>
+        <p class="subtitle sans">Prepared via Smriti AI Non-Invasive Memory Companion for Clinical Review</p>
+      </div>
+      <div class="sans" style="text-align:right; font-size:11px;">
+        <div><strong>Period:</strong> {{ period_start }} – {{ period_end }}</div>
+        <div><strong>Generated:</strong> {{ generated_at }}</div>
+      </div>
+    </div>
+
+    <div class="meta-grid sans">
+      <div><strong>Patient:</strong> {{ profile.patient_name }} ({{ profile.age }} yrs)</div>
+      <div><strong>Attending Physician:</strong> {{ profile.doctor_name }}</div>
+      <div><strong>Stage / Context:</strong> {{ profile.condition_stage }}</div>
+      <div><strong>Primary Caregiver:</strong> {{ profile.caregiver_name }} · {{ profile.caregiver_phone }}</div>
+      <div><strong>Blood Group:</strong> {{ profile.blood_group }} &nbsp;|&nbsp; <strong>Allergies:</strong> {{ profile.allergies }}</div>
+      <div><strong>Preferred Language:</strong> {{ 'Marathi' if profile.preferred_language == 'mr' else ('Hindi' if profile.preferred_language == 'hi' else 'English') }}</div>
+    </div>
+
+    <h2 class="sans">1. Key 7-Day Adherence & Cognitive Pattern Metrics</h2>
+    <div class="kpi-grid sans avoid-break">
+      <div class="kpi-box">
+        <div class="kpi-lbl">Overall Routine Adherence</div>
+        <div class="kpi-val">{{ analytics.adherence_pct }}%</div>
+        <div style="font-size:10px;">{{ analytics.completed_tasks_period }} of {{ analytics.expected_tasks_period }} logged</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-lbl">Medication Adherence</div>
+        <div class="kpi-val">{{ analytics.medication_adherence_pct }}%</div>
+        <div style="font-size:10px;">Scheduled doses marked done</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-lbl">Repeat-Question Loops</div>
+        <div class="kpi-val">{{ analytics.repeat_loop_count }}</div>
+        <div style="font-size:10px;">Same topic ≥3× in 15 min</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-lbl">Peak Disorientation Hour</div>
+        <div class="kpi-val">{{ analytics.peak_hour }}</div>
+        <div style="font-size:10px;">{{ analytics.sundowning_count }} queries in 4–8 PM window</div>
+      </div>
+    </div>
+
+    <h2 class="sans">2. Hourly Query & Sundowning Distribution (16:00–20:00 Highlighted)</h2>
+    <div class="chart-box avoid-break">
+      {% set ns = namespace(max_v=4) %}
+      {% for h in analytics.hourly %}
+        {% if h.total > ns.max_v %}{% set ns.max_v = h.total %}{% endif %}
+      {% endfor %}
+      <svg viewBox="0 0 720 140" width="100%" role="img" aria-label="Hourly query chart">
+        <!-- Sundowning 16:00–20:00 hatched rectangle -->
+        <rect x="{{ 28 + 16 * 28.5 }}" y="14" width="{{ 5 * 28.5 }}" height="98" fill="#EDEDED" stroke="#000000" stroke-dasharray="3,2" stroke-width="0.8" />
+        <text x="{{ 28 + 18.5 * 28.5 }}" y="10" text-anchor="middle" font-size="8" font-weight="700" font-family="sans-serif">Sundowning (16–20h)</text>
+        <line x1="28" y1="112" x2="712" y2="112" stroke="#000000" stroke-width="0.9" />
+        {% for h in analytics.hourly %}
+          {% set bh = (h.total / ns.max_v) * 90 %}
+          {% set dh = (h.distress / ns.max_v) * 90 %}
+          {% set bx = 28 + h.hour * 28.5 + 4 %}
+          {% if h.total > 0 %}
+            <rect x="{{ bx }}" y="{{ 112 - bh }}" width="20" height="{{ bh }}" fill="{{ '#555555' if h.is_sundowning else '#999999' }}" stroke="#000000" stroke-width="0.4" />
+          {% endif %}
+          {% if h.distress > 0 %}
+            <rect x="{{ bx }}" y="{{ 112 - dh }}" width="20" height="{{ dh }}" fill="#000000" />
+          {% endif %}
+          {% if h.hour % 2 == 0 or h.is_sundowning %}
+            <text x="{{ bx + 10 }}" y="124" text-anchor="middle" font-size="8" font-family="sans-serif" font-weight="{{ '700' if h.is_sundowning else '400' }}">{{ '%02d'|format(h.hour) }}</text>
+          {% endif %}
+        {% endfor %}
+        <text x="370" y="136" text-anchor="middle" font-size="8" font-family="sans-serif">Black fill = distress / reassurance queries &nbsp;|&nbsp; Gray fill = general orientation queries</text>
+      </svg>
+    </div>
+
+    <h2 class="sans">3. Social Interactions Observed (Last 7 Days)</h2>
+    <p class="people-list sans">
+      {% if analytics.people_interacted %}
+        <strong>People interacted with:</strong> {{ analytics.people_interacted | join(', ') }}
+      {% else %}
+        No external visitor names logged this period.
+      {% endif %}
+    </p>
+    <p class="people-list sans">
+      <strong>Privacy Notice:</strong> Ambient shirt-pocket observations record text summaries only. {{ analytics.frames_discarded }} of {{ analytics.ambient_total }} camera frames were discarded immediately after analysis; <strong>0 raw images stored on disk</strong>.
+    </p>
+
+    <h2 class="sans">4. Notable Distress & Repeat-Question Episodes</h2>
+    <table class="sans avoid-break">
+      <thead>
+        <tr>
+          <th style="width:120px;">Timestamp</th>
+          <th style="width:105px;">Topic</th>
+          <th>Query Heard</th>
+          <th style="width:120px;">Flag</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in repeat_queries[:8] %}
+        <tr>
+          <td>{{ q.asked_at.replace('T', ' ')[:16] }}</td>
+          <td>{{ q.topic_key.replace('_', ' ') | title }}</td>
+          <td>{{ q.question_text }}</td>
+          <td>
+            {% if q.is_repeat_loop %}Repeat Loop{% endif %}
+            {% if q.is_repeat_loop and q.is_distress %} / {% endif %}
+            {% if q.is_distress %}Distress (Calm Redirect){% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4">No repeat-question loops or distress events recorded during this window.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2 class="sans">5. Daily Ambient Activity Digest (Last 7 Days)</h2>
+    <table class="sans">
+      <thead>
+        <tr>
+          <th style="width:88px;">Date</th>
+          <th style="width:155px;">People Noted</th>
+          <th>Daily Observation Summary</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in summaries %}
+        <tr class="avoid-break">
+          <td><strong>{{ s.summary_date }}</strong></td>
+          <td>{{ s.people_met }}</td>
+          <td>{{ s.summary_text }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3">No daily digests logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2 class="sans">6. Clinician Notes & Medication Adjustments</h2>
+    <div class="notes-lines"></div>
+    <div class="notes-lines"></div>
+    <div class="notes-lines"></div>
+    <div class="sans" style="display:flex; justify-content:space-between; margin-top:26px; font-size:11px;">
+      <div>Doctor Signature: _______________________________</div>
+      <div>Follow-up Date: ___________________</div>
+    </div>
+
+    <div class="footer sans">
+      <span>Smriti AI is an assistive memory companion and does not diagnose, treat, or cure Alzheimer’s disease.</span>
+      <span>Confidential Clinical Aid</span>
+    </div>
+  </article>
+</body>
+</html>

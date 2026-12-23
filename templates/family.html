@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smriti AI — Family Live Location & Safety View</title>
+  <meta name="description" content="Live mobile-friendly safety map showing Home Safe Zone, breadcrumb trail, daily tasks, and alerts." />
+  <meta name="theme-color" content="#9A3412" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    html, body {
+      background: #FAF7F2;
+      color: #1A1817;
+      font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+    }
+    .font-editorial { font-family: 'Fraunces', 'Noto Sans Devanagari', Georgia, serif; letter-spacing: -0.02em; }
+    .card { background: #FFFFFF; border: 1px solid #E5DDD5; border-radius: 16px; }
+    #family-map { height: 420px; width: 100%; border-radius: 14px; border: 1px solid #E5DDD5; z-index: 1; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    @keyframes pulseRing {
+      0% { transform: scale(0.8); opacity: 0.9; }
+      100% { transform: scale(2.4); opacity: 0; }
+    }
+    .live-pin-wrap { position: relative; width: 22px; height: 22px; }
+    .live-pin-core {
+      position: absolute; inset: 4px; border-radius: 999px;
+      border: 2px solid #FFFFFF; background: #B45309;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .live-pin-ring {
+      position: absolute; inset: 0; border-radius: 999px;
+      background: rgba(180, 83, 9, 0.45);
+      animation: pulseRing 1.9s ease-out infinite;
+    }
+    .live-pin-wrap.urgent .live-pin-core { background: #9A3412; }
+    .live-pin-wrap.urgent .live-pin-ring { background: rgba(154, 52, 18, 0.55); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 bg-[#FAF7F2]/95 backdrop-blur-sm border-b border-[#E5DDD5]">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <a href="/" class="flex items-center gap-2">
+          <img src="/static/icon.svg" alt="Smriti AI" class="w-7 h-7 rounded-md" />
+          <span class="font-editorial text-xl font-medium">Smriti AI</span>
+        </a>
+        <span class="text-[#D5CEC4] hidden sm:inline">/</span>
+        <span class="text-sm text-[#5C5550] hidden sm:inline">Family Live Safety View</span>
+      </div>
+      <div class="flex items-center gap-2 text-xs sm:text-sm">
+        <a href="/caregiver" class="px-3.5 py-2 rounded-full border border-[#E5DDD5] bg-white hover:bg-[#F3EDE4]">Caregiver</a>
+        <a href="/emergency" class="px-3.5 py-2 rounded-full bg-[#9A3412] text-white font-semibold hover:bg-[#7C2D12]">Emergency</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl w-full mx-auto px-5 sm:px-8 py-6 sm:py-8 flex-1 space-y-6">
+    <!-- Instant Out-of-Zone Alert Banner -->
+    <div id="out-of-zone-banner" class="hidden rounded-2xl border-2 border-[#9A3412] bg-[#FEF3EC] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <p class="text-xs font-bold uppercase tracking-widest text-[#9A3412]">Out-of-Zone Safety Alert</p>
+        <p class="mt-1 text-lg font-medium text-[#1A1817]" id="ooz-text">Outside Home Safe Zone.</p>
+      </div>
+      <a id="ooz-call-btn" href="tel:{{ profile.caregiver_phone }}" class="px-5 py-3 rounded-full bg-[#9A3412] text-white font-semibold text-sm text-center shrink-0">
+        Call {{ profile.caregiver_name.split()[0] }}
+      </a>
+    </div>
+
+    <!-- Patient Live Header & Metrics -->
+    <section class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <p class="text-xs uppercase tracking-[0.14em] text-[#9A3412] font-semibold">Live Location · OpenStreetMap</p>
+        <h1 class="font-editorial text-3xl sm:text-4xl font-medium mt-1">{{ profile.patient_name }}</h1>
+        <p class="text-sm text-[#5C5550] mt-1">{{ profile.home_address }}</p>
+      </div>
+      <div class="flex flex-wrap gap-2.5 text-xs">
+        <span id="zone-pill" class="px-3.5 py-2 rounded-full border border-[#B8D4C2] bg-[#EEF5F0] text-[#2D5A3D] font-semibold">Inside Safe Zone</span>
+        <span id="last-updated-pill" class="px-3.5 py-2 rounded-full border border-[#E5DDD5] bg-white text-[#5C5550] tabular">Updated —</span>
+        <button type="button" id="refresh-btn" class="px-3.5 py-2 rounded-full border border-[#1A1817] bg-white hover:bg-[#1A1817] hover:text-white transition font-medium">Refresh</button>
+      </div>
+    </section>
+
+    <!-- Map + Telemetry -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-8 card p-4 space-y-3">
+        <div id="family-map"></div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-center">
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E5DDD5] p-3">
+            <p class="text-[11px] uppercase tracking-wider text-[#5C5550]">Distance Home</p>
+            <p class="text-lg font-semibold tabular mt-0.5" id="stat-distance">— m</p>
+          </div>
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E5DDD5] p-3">
+            <p class="text-[11px] uppercase tracking-wider text-[#5C5550]">Safe Radius</p>
+            <p class="text-lg font-semibold tabular mt-0.5" id="stat-radius">{{ profile.safe_radius_m }} m</p>
+          </div>
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E5DDD5] p-3">
+            <p class="text-[11px] uppercase tracking-wider text-[#5C5550]">Accuracy</p>
+            <p class="text-lg font-semibold tabular mt-0.5" id="stat-accuracy">±— m</p>
+          </div>
+          <div class="rounded-xl bg-[#FAF7F2] border border-[#E5DDD5] p-3">
+            <p class="text-[11px] uppercase tracking-wider text-[#5C5550]">Pocket Battery</p>
+            <p class="text-lg font-semibold tabular mt-0.5" id="stat-battery">—%</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Read-Only Today's Tasks & Alerts -->
+      <div class="lg:col-span-4 space-y-5">
+        <div class="card p-5">
+          <div class="flex items-baseline justify-between mb-3">
+            <h2 class="font-editorial text-xl font-medium">Today’s Tasks</h2>
+            <span class="text-xs font-semibold text-[#2D5A3D] tabular" id="family-task-count">0/0</span>
+          </div>
+          <ul id="family-tasks-list" class="space-y-2 text-sm"></ul>
+        </div>
+
+        <div class="card p-5">
+          <h2 class="font-editorial text-xl font-medium mb-3">Recent Safety Alerts</h2>
+          <div id="family-alerts-list" class="space-y-2.5 text-xs"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let map = null;
+    let homeCircle = null;
+    let homeMarker = null;
+    let trailLine = null;
+    let accuracyCircle = null;
+    let liveMarker = null;
+    let firstFit = true;
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function createPinIcon(isUrgent) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="live-pin-wrap ${isUrgent ? 'urgent' : ''}"><div class="live-pin-ring"></div><div class="live-pin-core"></div></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+    }
+
+    async function refreshFamilyView() {
+      try {
+        const res = await fetch('/api/location/latest');
+        const data = await res.json();
+        const home = [data.home.lat, data.home.lng];
+
+        if (!map) {
+          map = L.map('family-map').setView(home, 15);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap'
+          }).addTo(map);
+          homeMarker = L.circleMarker(home, {
+            radius: 6, color: '#2D5A3D', fillColor: '#2D5A3D', fillOpacity: 1
+          }).addTo(map).bindPopup('Home Safe Zone Center');
+          homeCircle = L.circle(home, {
+            radius: data.home.safe_radius_m,
+            color: '#2D5A3D', fillColor: '#2D5A3D', fillOpacity: 0.1, weight: 2, dashArray: '5,5'
+          }).addTo(map);
+          trailLine = L.polyline([], { color: '#B45309', weight: 3, opacity: 0.7 }).addTo(map);
+        } else {
+          homeMarker.setLatLng(home);
+          homeCircle.setLatLng(home).setRadius(data.home.safe_radius_m);
+        }
+
+        document.getElementById('stat-radius').textContent = `${data.home.safe_radius_m} m`;
+
+        const trailCoords = (data.trail || []).map(p => [p.latitude, p.longitude]);
+        trailLine.setLatLngs(trailCoords);
+
+        const latest = data.latest;
+        if (latest) {
+          const pt = [latest.latitude, latest.longitude];
+          const ooz = Boolean(latest.out_of_zone);
+          if (!liveMarker) {
+            liveMarker = L.marker(pt, { icon: createPinIcon(ooz) }).addTo(map);
+          } else {
+            liveMarker.setLatLng(pt).setIcon(createPinIcon(ooz));
+          }
+          liveMarker.bindPopup(`${esc(data.patient_name)}<br>${Math.round(latest.distance_from_home_m)} m from home`);
+
+          if (accuracyCircle) map.removeLayer(accuracyCircle);
+          if (latest.accuracy_m) {
+            accuracyCircle = L.circle(pt, {
+              radius: latest.accuracy_m,
+              color: ooz ? '#9A3412' : '#B45309', fillOpacity: 0.08, weight: 1
+            }).addTo(map);
+          }
+
+          if (firstFit) {
+            const bounds = L.latLngBounds([home, ...trailCoords]);
+            map.fitBounds(bounds.pad(0.35), { maxZoom: 16 });
+            firstFit = false;
+          }
+
+          document.getElementById('stat-distance').textContent = `${Math.round(latest.distance_from_home_m)} m`;
+          document.getElementById('stat-accuracy').textContent = latest.accuracy_m ? `±${Math.round(latest.accuracy_m)} m` : '—';
+          document.getElementById('stat-battery').textContent = latest.battery_pct != null ? `${latest.battery_pct}%` : '—';
+          document.getElementById('last-updated-pill').textContent = `Updated ${latest.recorded_at.slice(11,19)}`;
+
+          const zonePill = document.getElementById('zone-pill');
+          const banner = document.getElementById('out-of-zone-banner');
+          if (ooz) {
+            zonePill.textContent = 'OUT OF SAFE ZONE';
+            zonePill.className = 'px-3.5 py-2 rounded-full border border-[#9A3412] bg-[#FEF3EC] text-[#9A3412] font-bold';
+            document.getElementById('ooz-text').textContent =
+              `${data.patient_name} is ${Math.round(latest.distance_from_home_m)} m away from home (safe limit ${data.home.safe_radius_m} m).`;
+            banner.classList.remove('hidden');
+          } else {
+            zonePill.textContent = 'Inside Safe Zone';
+            zonePill.className = 'px-3.5 py-2 rounded-full border border-[#B8D4C2] bg-[#EEF5F0] text-[#2D5A3D] font-semibold';
+            banner.classList.add('hidden');
+          }
+        }
+
+        // Tasks status (read-only)
+        const tasks = data.tasks_today || [];
+        const doneCount = tasks.filter(t => t.completed).length;
+        document.getElementById('family-task-count').textContent = `${doneCount}/${tasks.length} done`;
+        document.getElementById('family-tasks-list').innerHTML = tasks.map(t => `
+          <li class="flex items-center justify-between gap-2 py-2 border-b border-[#F2EDE6] last:border-0">
+            <div class="min-w-0">
+              <span class="text-xs font-semibold tabular text-[#9A3412] mr-1.5">${esc(t.scheduled_time)}</span>
+              <span class="${t.completed ? 'line-through text-[#7D746D]' : 'text-[#1A1817]'}">${esc(t.title_en)}</span>
+            </div>
+            <span class="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full ${t.completed ? 'bg-[#EEF5F0] text-[#2D5A3D]' : 'bg-[#F5F2EC] text-[#5C5550]'}">
+              ${t.completed ? 'Done' : 'Pending'}
+            </span>
+          </li>
+        `).join('');
+
+        // Recent alerts
+        const alerts = data.alerts || [];
+        document.getElementById('family-alerts-list').innerHTML = alerts.length
+          ? alerts.slice(0, 6).map(a => `
+            <div class="p-3 rounded-xl border ${a.severity === 'urgent' ? 'border-[#E8C5B8] bg-[#FEF3EC]' : 'border-[#EBD9BE] bg-[#FDF8EF]'}">
+              <div class="flex justify-between font-semibold uppercase tracking-wider text-[10px] ${a.severity === 'urgent' ? 'text-[#9A3412]' : 'text-[#92400E]'}">
+                <span>${esc(a.alert_type.replace('_',' '))}</span>
+                <span class="tabular">${esc(a.created_at.slice(5,16).replace('T',' '))}</span>
+              </div>
+              <p class="mt-1 text-[#1A1817]">${esc(a.message)}</p>
+            </div>
+          `).join('')
+          : '<p class="text-[#5C5550]">All clear — no safety alerts.</p>';
+      } catch (err) {
+        console.error('Failed to refresh family location:', err);
+      }
+    }
+
+    document.getElementById('refresh-btn').addEventListener('click', refreshFamilyView);
+    refreshFamilyView();
+    setInterval(refreshFamilyView, 15000);
+  </script>
+</body>
+</html>
